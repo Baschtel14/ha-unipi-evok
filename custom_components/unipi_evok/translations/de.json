@@ -1,0 +1,73 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Unipi (Evok) verbinden",
+        "description": "Evok 3.x muss im Netzwerk erreichbar sein (in der Evok-Konfiguration `listen` auf eine Nicht-Loopback-Adresse setzen).",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "token": "Token",
+          "ssl": "HTTPS verwenden",
+          "verify_ssl": "Zertifikat prüfen"
+        },
+        "data_description": {
+          "host": "IP-Adresse oder Hostname des Unipi-Controllers.",
+          "port": "Evok-API-Port (Standard 8080).",
+          "token": "Nur nötig, wenn in Evok `token` oder `read_token` gesetzt ist. Mit read_token kann nicht geschaltet werden."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Erneut anmelden",
+        "description": "Der Evok-Token wurde abgelehnt. Bitte gültigen Token eingeben.",
+        "data": {
+          "token": "Token"
+        }
+      },
+      "reconfigure": {
+        "title": "Unipi (Evok) neu konfigurieren",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "token": "Token",
+          "ssl": "HTTPS verwenden",
+          "verify_ssl": "Zertifikat prüfen"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Verbindung zu Evok fehlgeschlagen.",
+      "invalid_auth": "Token fehlt oder ist ungültig.",
+      "no_devices": "Evok hat keine Geräte geliefert.",
+      "unknown": "Unerwarteter Fehler."
+    },
+    "abort": {
+      "already_configured": "Dieser Controller ist bereits eingerichtet.",
+      "reauth_successful": "Erneute Anmeldung erfolgreich.",
+      "reconfigure_successful": "Neukonfiguration erfolgreich."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Optionen",
+        "data": {
+          "use_websocket": "WebSocket-Push verwenden",
+          "scan_interval": "Abfrageintervall"
+        },
+        "data_description": {
+          "use_websocket": "Erfordert `enabled: true` für den WebSocket in der Evok-Konfiguration. Polling bleibt als Fallback aktiv.",
+          "scan_interval": "Sekunden zwischen vollständigen REST-Abfragen."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "write_denied": {
+      "message": "Evok hat den Schreibzugriff abgelehnt. Ist ein read_token konfiguriert?"
+    },
+    "write_failed": {
+      "message": "Schreiben nach Evok fehlgeschlagen: {error}"
+    }
+  }
+}

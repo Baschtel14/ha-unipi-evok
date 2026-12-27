@@ -1,0 +1,73 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect Unipi (Evok)",
+        "description": "Evok 3.x must be reachable over the network (set `listen` to a non-loopback address in the Evok config).",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "token": "Token",
+          "ssl": "Use HTTPS",
+          "verify_ssl": "Verify certificate"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the Unipi controller.",
+          "port": "Evok API port (default 8080).",
+          "token": "Only needed if `token` or `read_token` is set in Evok. A read_token allows no switching."
+        }
+      },
+      "reauth_confirm": {
+        "title": "Re-authenticate",
+        "description": "The Evok token was rejected. Enter a valid token.",
+        "data": {
+          "token": "Token"
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure Unipi (Evok)",
+        "data": {
+          "host": "Host",
+          "port": "Port",
+          "token": "Token",
+          "ssl": "Use HTTPS",
+          "verify_ssl": "Verify certificate"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to Evok.",
+      "invalid_auth": "Token missing or invalid.",
+      "no_devices": "Evok returned no devices.",
+      "unknown": "Unexpected error."
+    },
+    "abort": {
+      "already_configured": "This controller is already configured.",
+      "reauth_successful": "Re-authentication successful.",
+      "reconfigure_successful": "Reconfiguration successful."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options",
+        "data": {
+          "use_websocket": "Use WebSocket push",
+          "scan_interval": "Polling interval"
+        },
+        "data_description": {
+          "use_websocket": "Requires `enabled: true` for the WebSocket in the Evok config. Polling stays active as fallback.",
+          "scan_interval": "Seconds between full REST polls."
+        }
+      }
+    }
+  },
+  "exceptions": {
+    "write_denied": {
+      "message": "Evok denied the write. Is a read-only token configured?"
+    },
+    "write_failed": {
+      "message": "Could not write to Evok: {error}"
+    }
+  }
+}

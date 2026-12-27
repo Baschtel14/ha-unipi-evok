@@ -1,0 +1,177 @@
+"""Config, reauth, reconfigure and options flow."""
+
+from __future__ import annotations
+
+from collections.abc import Mapping
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.config_entries import ConfigFlow, ConfigFlowResult, OptionsFlow
+from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SSL, CONF_VERIFY_SSL
+from homeassistant.core import callback
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    NumberSelector,
+    NumberSelectorConfig,
+    NumberSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
+
+from .api import EvokAuthError, EvokClient, EvokConnectionError, EvokError
+from .const import (
+    CONF_SCAN_INTERVAL,
+    CONF_TOKEN,
+    CONF_USE_WEBSOCKET,
+    DEFAULT_PORT,
+    DEFAULT_SCAN_INTERVAL,
+    DEFAULT_USE_WEBSOCKET,
+    DOMAIN,
+)
+
+TOKEN_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
+
+CONNECTION_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_HOST): str,
+        vol.Required(CONF_PORT, default=DEFAULT_PORT): NumberSelector(
+            NumberSelectorConfig(min=1, max=65535, mode=NumberSelectorMode.BOX)
+        ),
+        vol.Optional(CONF_TOKEN): TOKEN_SELECTOR,
+        vol.Required(CONF_SSL, default=False): bool,
+        vol.Required(CONF_VERIFY_SSL, default=True): bool,
+    }
+)
+
+
+async def _async_validate(hass, data: Mapping[str, Any]) -> str | None:
+    """Return an error key or None if the connection works."""
+    session = async_get_clientsession(hass, verify_ssl=data.get(CONF_VERIFY_SSL, True))
+    client = EvokClient(
+        session,
+        data[CONF_HOST],
+        int(data[CONF_PORT]),
+        data.get(CONF_TOKEN),
+        data.get(CONF_SSL, False),
+    )
+    try:
+        records = await client.async_get_all()
+    except EvokAuthError:
+        return "invalid_auth"
+    except EvokConnectionError:
+        return "cannot_connect"
+    except EvokError:
+        return "unknown"
+    return None if records else "no_devices"
+
+
+class EvokConfigFlow(ConfigFlow, domain=DOMAIN):
+    VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry) -> EvokOptionsFlow:
+        return EvokOptionsFlow()
+
+    async def async_step_user(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            user_input[CONF_PORT] = int(user_input[CONF_PORT])
+            await self.async_set_unique_id(
+                f"{user_input[CONF_HOST].lower()}:{user_input[CONF_PORT]}"
+            )
+            self._abort_if_unique_id_configured()
+            if error := await _async_validate(self.hass, user_input):
+                errors["base"] = error
+            else:
+                return self.async_create_entry(
+                    title=f"Unipi ({user_input[CONF_HOST]})", data=user_input
+                )
+        return self.async_show_form(
+            step_id="user",
+            data_schema=self.add_suggested_values_to_schema(CONNECTION_SCHEMA, user_input),
+            errors=errors,
+        )
+
+    async def async_step_reauth(self, entry_data: Mapping[str, Any]) -> ConfigFlowResult:
+        return await self.async_step_reauth_confirm()
+
+    async def async_step_reauth_confirm(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        entry = self._get_reauth_entry()
+        if user_input is not None:
+            data = {**entry.data, CONF_TOKEN: user_input.get(CONF_TOKEN)}
+            if error := await _async_validate(self.hass, data):
+                errors["base"] = error
+            else:
+                return self.async_update_reload_and_abort(
+                    entry, data_updates={CONF_TOKEN: user_input.get(CONF_TOKEN)}
+                )
+        return self.async_show_form(
+            step_id="reauth_confirm",
+            data_schema=vol.Schema({vol.Optional(CONF_TOKEN): TOKEN_SELECTOR}),
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            user_input[CONF_PORT] = int(user_input[CONF_PORT])
+            if error := await _async_validate(self.hass, user_input):
+                errors["base"] = error
+            else:
+                unique_id = f"{user_input[CONF_HOST].lower()}:{user_input[CONF_PORT]}"
+                return self.async_update_reload_and_abort(
+                    entry,
+                    unique_id=unique_id,
+                    title=f"Unipi ({user_input[CONF_HOST]})",
+                    data_updates=user_input,
+                )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                CONNECTION_SCHEMA, user_input or entry.data
+            ),
+            errors=errors,
+        )
+
+
+class EvokOptionsFlow(OptionsFlow):
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        if user_input is not None:
+            user_input[CONF_SCAN_INTERVAL] = int(user_input[CONF_SCAN_INTERVAL])
+            return self.async_create_entry(data=user_input)
+        schema = vol.Schema(
+            {
+                vol.Required(
+                    CONF_USE_WEBSOCKET, default=DEFAULT_USE_WEBSOCKET
+                ): bool,
+                vol.Required(
+                    CONF_SCAN_INTERVAL, default=DEFAULT_SCAN_INTERVAL
+                ): NumberSelector(
+                    NumberSelectorConfig(
+                        min=5,
+                        max=3600,
+                        unit_of_measurement="s",
+                        mode=NumberSelectorMode.BOX,
+                    )
+                ),
+            }
+        )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(
+                schema, self.config_entry.options
+            ),
+        )

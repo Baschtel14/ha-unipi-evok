@@ -1,0 +1,122 @@
+"""Minimal async Evok client (REST + WebSocket helpers)."""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+from typing import Any
+
+import aiohttp
+
+from .const import DEV_ALIASES
+
+_LOGGER = logging.getLogger(__name__)
+
+Key = tuple[str, str]
+
+
+class EvokError(Exception):
+    """Generic Evok error."""
+
+
+class EvokConnectionError(EvokError):
+    """Device not reachable."""
+
+
+class EvokAuthError(EvokError):
+    """Token missing, wrong or read-only."""
+
+
+def normalize_dev(dev: str) -> str:
+    """Map legacy Evok 2 device names to Evok 3 names."""
+    return DEV_ALIASES.get(dev, dev)
+
+
+def record_key(rec: dict[str, Any]) -> Key | None:
+    """Return the (dev, circuit) key of a record."""
+    if "dev" not in rec or "circuit" not in rec:
+        return None
+    return normalize_dev(str(rec["dev"])), str(rec["circuit"])
+
+
+def parse_records(payload: Any) -> list[dict[str, Any]]:
+    """Extract device records from any Evok payload shape."""
+    if isinstance(payload, dict):
+        if "dev" in payload:
+            return [payload] if "circuit" in payload else []
+        for key in ("data", "devices"):
+            if key in payload:
+                return parse_records(payload[key])
+        return []
+    if isinstance(payload, list):
+        out: list[dict[str, Any]] = []
+        for item in payload:
+            out.extend(parse_records(item))
+        return out
+    return []
+
+
+class EvokClient:
+    """Talk to an Evok 3.x instance."""
+
+    def __init__(
+        self,
+        session: aiohttp.ClientSession,
+        host: str,
+        port: int,
+        token: str | None = None,
+        ssl: bool = False,
+    ) -> None:
+        self.session = session
+        self.host = host
+        self.port = port
+        self._token = token or None
+        self._ssl = ssl
+        self._prefix: str | None = None
+
+    @property
+    def base_url(self) -> str:
+        return f"{'https' if self._ssl else 'http'}://{self.host}:{self.port}"
+
+    @property
+    def ws_url(self) -> str:
+        return f"{'wss' if self._ssl else 'ws'}://{self.host}:{self.port}/ws"
+
+    @property
+    def headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self._token}"} if self._token else {}
+
+    async def _request(self, method: str, path: str, body: Any = None) -> Any:
+        prefixes = [self._prefix] if self._prefix else ["json", "rest"]
+        for prefix in prefixes:
+            url = f"{self.base_url}/{prefix}/{path}"
+            try:
+                async with asyncio.timeout(10):
+                    async with self.session.request(
+                        method, url, json=body, headers=self.headers
+                    ) as resp:
+                        if resp.status in (401, 403):
+                            raise EvokAuthError(f"HTTP {resp.status}")
+                        if resp.status == 404:
+                            continue
+                        resp.raise_for_status()
+                        data = await resp.json(content_type=None)
+            except EvokAuthError:
+                raise
+            except ValueError:
+                continue
+            except (aiohttp.ClientConnectionError, TimeoutError) as err:
+                raise EvokConnectionError(str(err)) from err
+            except aiohttp.ClientError as err:
+                raise EvokError(str(err)) from err
+            self._prefix = prefix
+            return data
+        raise EvokError(f"Endpoint {path} not found")
+
+    async def async_get_all(self) -> list[dict[str, Any]]:
+        """Return all device records."""
+        return parse_records(await self._request("GET", "all"))
+
+    async def async_set(self, dev: str, circuit: str, value: Any) -> None:
+        """Set a value on a device."""
+        await self._request("POST", f"{dev}/{circuit}", {"value": value})
