@@ -13,7 +13,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import EvokAuthError, EvokError, Key
-from .const import DOMAIN
+from .const import DEV_DEVICE_INFO, DEV_MODBUS_SLAVE, DEV_TEMPERATURE, DOMAIN
 from .coordinator import EvokConfigEntry, EvokCoordinator
 
 
@@ -25,11 +25,67 @@ def to_bool(value: Any) -> bool:
         return str(value).lower() in ("true", "on")
 
 
+def device_model(info: dict[str, Any]) -> str | None:
+    """Return the model of a device_info record, e.g. Neuron M203."""
+    parts = [info.get("family"), info.get("model")]
+    return " ".join(str(p) for p in parts if p and p != "unknown") or None
+
+
+def unit_of(key: Key) -> str | None:
+    """Return the Modbus unit of a record, None if it belongs to the controller."""
+    dev, circuit = key
+    if dev == DEV_MODBUS_SLAVE:
+        return circuit
+    if dev == DEV_TEMPERATURE or "_" not in circuit:
+        return None
+    return circuit.rsplit("_", 1)[0]
+
+
+def device_info(coordinator: EvokCoordinator, key: Key) -> DeviceInfo | ChildDeviceInfo:
+    """Return the device of a record: the controller, a section or an extension."""
+    entry_id = coordinator.config_entry.entry_id
+    unit = unit_of(key)
+    if unit is None:
+        return DeviceInfo(identifiers={(DOMAIN, entry_id)})
+    identifiers = {(DOMAIN, f"{entry_id}_{unit}")}
+    if coordinator.is_section(unit):
+        return ChildDeviceInfo(
+            identifiers=identifiers,
+            translation_key="section",
+            translation_placeholders={"number": unit},
+            parent_device_id=coordinator.hub_device_id,
+        )
+    # Extensions (e.g. xS51) are separate products behind the controller
+    info = coordinator.data.get((DEV_DEVICE_INFO, unit), {})
+    return DeviceInfo(
+        identifiers=identifiers,
+        name=f"Unipi unit {unit}",
+        manufacturer="Unipi technology",
+        model=device_model(info),
+        serial_number=str(info["sn"]) if info.get("sn") else None,
+        via_device_id=coordinator.hub_device_id,
+    )
+
+
+class EvokControllerEntity(CoordinatorEntity[EvokCoordinator]):
+    """Entity of the controller itself, without a circuit."""
+
+    _attr_has_entity_name = True
+
+    def __init__(self, coordinator: EvokCoordinator, key: str) -> None:
+        super().__init__(coordinator)
+        entry_id = coordinator.config_entry.entry_id
+        self._attr_translation_key = key
+        self._attr_unique_id = f"{entry_id}_{key}"
+        self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry_id)})
+
+
 class EvokEntity(CoordinatorEntity[EvokCoordinator]):
     """Entity for one (dev, circuit) pair."""
 
     _attr_has_entity_name = True
-    _label = "Circuit"
+    # None takes the name from the translations
+    _label: str | None = "Circuit"
 
     def __init__(self, coordinator: EvokCoordinator, key: Key) -> None:
         super().__init__(coordinator)
@@ -37,28 +93,10 @@ class EvokEntity(CoordinatorEntity[EvokCoordinator]):
         dev, circuit = key
         entry_id = coordinator.config_entry.entry_id
         self._attr_unique_id = f"{entry_id}_{dev}_{circuit}"
-        alias = (self.record or {}).get("alias")
-        self._attr_name = alias or f"{self._label} {circuit.replace('_', '.')}"
-
-        group = circuit.split("_")[0] if "_" in circuit else None
-        if group is None:
-            self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry_id)})
-        elif group.isdecimal():
-            # Evok numbers the built-in sections of the controller (1, 2, 3)
-            self._attr_device_info = ChildDeviceInfo(
-                identifiers={(DOMAIN, f"{entry_id}_{group}")},
-                translation_key="section",
-                translation_placeholders={"number": group},
-                parent_device_id=coordinator.hub_device_id,
-            )
-        else:
-            # Named units (e.g. xS51) are separate products behind the controller
-            self._attr_device_info = DeviceInfo(
-                identifiers={(DOMAIN, f"{entry_id}_{group}")},
-                name=f"Unipi unit {group}",
-                manufacturer="Unipi technology",
-                via_device_id=coordinator.hub_device_id,
-            )
+        if self._label is not None:
+            alias = (self.record or {}).get("alias")
+            self._attr_name = alias or f"{self._label} {circuit.replace('_', '.')}"
+        self._attr_device_info = device_info(coordinator, key)
 
     @property
     def record(self) -> dict[str, Any] | None:

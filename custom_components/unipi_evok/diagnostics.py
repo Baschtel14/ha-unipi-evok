@@ -18,7 +18,10 @@ async def async_get_config_entry_diagnostics(
     return {
         "entry": async_redact_data(dict(entry.data), {CONF_HOST, CONF_TOKEN}),
         "options": dict(entry.options),
+        "evok_version": entry.runtime_data.evok_version,
+        "websocket_connected": entry.runtime_data.websocket_connected,
         "records": [
-            {"dev": k[0], "circuit": k[1], **v} for k, v in entry.runtime_data.data.items()
+            async_redact_data({"dev": k[0], "circuit": k[1], **v}, {"sn"})
+            for k, v in entry.runtime_data.data.items()
         ],
     }

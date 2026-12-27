@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from typing import Any
 
 import aiohttp
@@ -116,6 +117,22 @@ class EvokClient:
     async def async_get_all(self) -> list[dict[str, Any]]:
         """Return all device records."""
         return parse_records(await self._request("GET", "all"))
+
+    async def async_get_version(self) -> str | None:
+        """Return the Evok version, or None if the instance does not tell it."""
+        try:
+            async with asyncio.timeout(10):
+                async with self.session.get(
+                    f"{self.base_url}/version", headers=self.headers
+                ) as resp:
+                    if resp.status != 200:
+                        return None
+                    text = (await resp.text()).strip()
+        except (aiohttp.ClientError, TimeoutError, UnicodeDecodeError) as err:
+            _LOGGER.debug("Could not read the Evok version: %s", err)
+            return None
+        match = re.fullmatch(r"v?(\d[\w.+~-]{0,40})", text)
+        return match[1] if match else None
 
     async def async_set(self, dev: str, circuit: str, value: Any) -> None:
         """Set a value on a device."""

@@ -7,13 +7,18 @@ from homeassistant.components.sensor import (
     SensorEntity,
     SensorStateClass,
 )
-from homeassistant.const import UnitOfElectricCurrent, UnitOfElectricPotential, UnitOfTemperature
+from homeassistant.const import (
+    EntityCategory,
+    UnitOfElectricCurrent,
+    UnitOfElectricPotential,
+    UnitOfTemperature,
+)
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .const import DEV_ANALOG_INPUT, DEV_TEMPERATURE
 from .coordinator import EvokConfigEntry
-from .entity import EvokEntity, async_add_dynamic_entities
+from .entity import EvokControllerEntity, EvokEntity, async_add_dynamic_entities
 
 PARALLEL_UPDATES = 0
 
@@ -32,6 +37,7 @@ async def async_setup_entry(
         frozenset({DEV_ANALOG_INPUT, DEV_TEMPERATURE}),
         EvokSensor,
     )
+    async_add_entities([EvokVersionSensor(entry.runtime_data, "evok_version")])
 
 
 class EvokSensor(EvokEntity, SensorEntity):
@@ -65,3 +71,13 @@ class EvokSensor(EvokEntity, SensorEntity):
             return None if value is None else round(float(value), 3)
         except (TypeError, ValueError):
             return None
+
+
+class EvokVersionSensor(EvokControllerEntity, SensorEntity):
+    """Version of Evok on the controller."""
+
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    @property
+    def native_value(self) -> str | None:
+        return self.coordinator.evok_version

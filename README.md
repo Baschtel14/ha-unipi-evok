@@ -20,9 +20,12 @@ Benötigt Home Assistant 2026.9 oder neuer.
 - `ai` -> Sensor (V/mA)
 - `temp` (1-Wire) -> Temperatursensor
 - `ao` -> Number (0-10 V)
+- `modbus_slave` -> Diagnose "Kommunikation" je Sektion bzw. Erweiterung
+- Controller -> Diagnose "Evok-Version" und "WebSocket"
 
 Neue Circuits (z. B. Erweiterungsmodule) werden zur Laufzeit automatisch ergänzt.
 
 ## Geräte
-- Eingebaute Sektionen (numerisches Präfix, z. B. `1_01`) sind Child Devices des Controllers.
-- Erweiterungsmodule (benanntes Präfix, z. B. `xS51_01`) sind eigene Geräte, die über den Controller verbunden sind. In Evok deshalb einen nicht rein numerischen Namen vergeben.
+- Controller: Hauptgerät mit Modell, Seriennummer und Evok-Version. 1-Wire-Temperatursensoren hängen direkt daran.
+- Eingebaute Sektionen (z. B. `1_01`) sind Child Devices des Controllers.
+- Erweiterungsmodule (z. B. `xS51_01`) sind eigene Geräte, die über den Controller verbunden sind. Alles am seriellen Bus (RTU) gilt als Erweiterung, auch mit rein numerischem Namen.

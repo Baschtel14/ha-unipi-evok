@@ -74,5 +74,20 @@
     "section": {
       "name": "Section {number}"
     }
+  },
+  "entity": {
+    "binary_sensor": {
+      "communication": {
+        "name": "Communication"
+      },
+      "websocket": {
+        "name": "WebSocket"
+      }
+    },
+    "sensor": {
+      "evok_version": {
+        "name": "Evok version"
+      }
+    }
   }
 }

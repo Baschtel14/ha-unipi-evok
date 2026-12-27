@@ -23,7 +23,13 @@ from .api import (
     parse_records,
     record_key,
 )
-from .const import CONF_SCAN_INTERVAL, DEFAULT_SCAN_INTERVAL, DOMAIN
+from .const import (
+    CONF_SCAN_INTERVAL,
+    DEFAULT_SCAN_INTERVAL,
+    DEV_DEVICE_INFO,
+    DEV_MODBUS_SLAVE,
+    DOMAIN,
+)
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -50,6 +56,30 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
             ),
         )
         self.client = client
+        self.evok_version: str | None = None
+        self.websocket_connected = False
+
+    @property
+    def controller_info(self) -> dict[str, Any]:
+        """Return the device_info record of the controller itself.
+
+        Evok also has a device_info record per extension, its circuit is the name
+        of the Modbus unit.
+        """
+        data = self.data or {}
+        for (dev, circuit), rec in data.items():
+            if dev == DEV_DEVICE_INFO and (DEV_MODBUS_SLAVE, circuit) not in data:
+                return rec
+        return {}
+
+    def is_section(self, unit: str) -> bool:
+        """Return if a unit is a built-in section of the controller.
+
+        Evok numbers the built-in sections (1, 2, 3). Units on a serial bus are
+        extensions, whatever their name is.
+        """
+        slave = (self.data or {}).get((DEV_MODBUS_SLAVE, unit), {})
+        return unit.isdecimal() and slave.get("modbus_type") != "RTU"
 
     async def _async_update_data(self) -> dict[Key, dict[str, Any]]:
         try:
@@ -58,6 +88,7 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
             raise ConfigEntryAuthFailed from err
         except EvokError as err:
             raise UpdateFailed(f"Error talking to Evok: {err}") from err
+        self.evok_version = await self.client.async_get_version() or self.evok_version
         data: dict[Key, dict[str, Any]] = {}
         for rec in records:
             if (key := record_key(rec)) is not None:
@@ -79,6 +110,12 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
         if changed:
             self.async_set_updated_data(data)
 
+    @callback
+    def _set_websocket_connected(self, connected: bool) -> None:
+        if self.websocket_connected != connected:
+            self.websocket_connected = connected
+            self.async_update_listeners()
+
     async def async_run_websocket(self) -> None:
         """Keep a WebSocket open and merge incoming events (runs as background task)."""
         backoff = 5
@@ -90,6 +127,7 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
                     _LOGGER.debug("WebSocket connected to %s", self.client.ws_url)
                     await ws.send_json({"cmd": "all"})
                     backoff = 5
+                    self._set_websocket_connected(True)
                     async for msg in ws:
                         if msg.type is aiohttp.WSMsgType.TEXT:
                             self._handle_ws_message(msg.data)
@@ -111,6 +149,8 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
                 )
             except (aiohttp.ClientError, TimeoutError) as err:
                 _LOGGER.debug("WebSocket error: %s", err)
+            finally:
+                self._set_websocket_connected(False)
             await asyncio.sleep(backoff)
             backoff = min(backoff * 2, 300)
 
