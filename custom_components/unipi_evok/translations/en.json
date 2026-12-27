@@ -69,5 +69,10 @@
     "write_failed": {
       "message": "Could not write to Evok: {error}"
     }
+  },
+  "device": {
+    "section": {
+      "name": "Section {number}"
+    }
   }
 }

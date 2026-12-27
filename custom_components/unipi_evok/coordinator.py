@@ -34,6 +34,8 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
     """Hold the state of all Evok devices."""
 
     config_entry: EvokConfigEntry
+    # Registry ID of the controller, set before the platforms are loaded
+    hub_device_id: str
 
     def __init__(
         self, hass: HomeAssistant, entry: EvokConfigEntry, client: EvokClient

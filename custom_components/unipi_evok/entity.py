@@ -7,7 +7,7 @@ from typing import Any
 
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
-from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.device_registry import ChildDeviceInfo, DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
@@ -41,15 +41,24 @@ class EvokEntity(CoordinatorEntity[EvokCoordinator]):
         self._attr_name = alias or f"{self._label} {circuit.replace('_', '.')}"
 
         group = circuit.split("_")[0] if "_" in circuit else None
-        if group is not None:
+        if group is None:
+            self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry_id)})
+        elif group.isdecimal():
+            # Evok numbers the built-in sections of the controller (1, 2, 3)
+            self._attr_device_info = ChildDeviceInfo(
+                identifiers={(DOMAIN, f"{entry_id}_{group}")},
+                translation_key="section",
+                translation_placeholders={"number": group},
+                parent_device_id=coordinator.hub_device_id,
+            )
+        else:
+            # Named units (e.g. xS51) are separate products behind the controller
             self._attr_device_info = DeviceInfo(
                 identifiers={(DOMAIN, f"{entry_id}_{group}")},
                 name=f"Unipi unit {group}",
                 manufacturer="Unipi technology",
-                via_device=(DOMAIN, entry_id),
+                via_device_id=coordinator.hub_device_id,
             )
-        else:
-            self._attr_device_info = DeviceInfo(identifiers={(DOMAIN, entry_id)})
 
     @property
     def record(self) -> dict[str, Any] | None:

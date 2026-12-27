@@ -3,6 +3,8 @@
 Custom Integration für Unipi Neuron/Patron/Axon über die Evok-3.x-API. Einrichtung komplett per UI.
 
 ## Installation
+Benötigt Home Assistant 2026.9 oder neuer.
+
 1. Ordner `custom_components/unipi_evok` nach `/config/custom_components/` kopieren (oder als HACS-Custom-Repository einbinden).
 2. Home Assistant neu starten.
 3. Einstellungen > Geräte & Dienste > Integration hinzufügen > "Unipi Neuron (Evok)".
@@ -19,4 +21,8 @@ Custom Integration für Unipi Neuron/Patron/Axon über die Evok-3.x-API. Einrich
 - `temp` (1-Wire) -> Temperatursensor
 - `ao` -> Number (0-10 V)
 
-Neue Circuits (z. B. Erweiterungsmodule) werden zur Laufzeit automatisch ergänzt. Pro Evok-Gruppe (Präfix von `1_01`) entsteht ein Untergerät.
+Neue Circuits (z. B. Erweiterungsmodule) werden zur Laufzeit automatisch ergänzt.
+
+## Geräte
+- Eingebaute Sektionen (numerisches Präfix, z. B. `1_01`) sind Child Devices des Controllers.
+- Erweiterungsmodule (benanntes Präfix, z. B. `xS51_01`) sind eigene Geräte, die über den Controller verbunden sind. In Evok deshalb einen nicht rein numerischen Namen vergeben.

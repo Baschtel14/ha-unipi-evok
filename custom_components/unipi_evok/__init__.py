@@ -29,13 +29,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: EvokConfigEntry) -> bool
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
 
-    dr.async_get(hass).async_get_or_create(
+    hub = dr.async_get(hass).async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, entry.entry_id)},
         manufacturer="Unipi technology",
         name=f"Unipi ({entry.data[CONF_HOST]})",
         configuration_url=client.base_url,
     )
+    coordinator.hub_device_id = hub.id
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 

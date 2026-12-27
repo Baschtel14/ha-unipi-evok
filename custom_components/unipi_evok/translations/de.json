@@ -69,5 +69,10 @@
     "write_failed": {
       "message": "Schreiben nach Evok fehlgeschlagen: {error}"
     }
+  },
+  "device": {
+    "section": {
+      "name": "Sektion {number}"
+    }
   }
 }
