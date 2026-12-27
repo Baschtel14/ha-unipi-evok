@@ -3,10 +3,10 @@
   "name": "Unipi Neuron (Evok)",
   "codeowners": [],
   "config_flow": true,
-  "documentation": "https://github.com/CHANGE-ME/ha-unipi-evok",
+  "documentation": "https://github.com/Baschtel14/ha-unipi-evok",
   "integration_type": "hub",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/CHANGE-ME/ha-unipi-evok/issues",
+  "issue_tracker": "https://github.com/Baschtel14/ha-unipi-evok/issues",
   "requirements": [],
   "version": "0.1.0"
 }
