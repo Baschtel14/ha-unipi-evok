@@ -26,6 +26,7 @@ from .api import (
     EvokConnectionError,
     EvokError,
     controller_id,
+    controller_name,
 )
 from .const import (
     CONF_SCAN_INTERVAL,
@@ -54,8 +55,8 @@ CONNECTION_SCHEMA = vol.Schema(
 
 async def _async_validate(
     hass, data: Mapping[str, Any]
-) -> tuple[str | None, str | None]:
-    """Return an error key or None if the connection works, and the controller ID."""
+) -> tuple[str | None, list[dict[str, Any]]]:
+    """Return an error key or None if the connection works, and the records."""
     session = async_get_clientsession(hass, verify_ssl=data.get(CONF_VERIFY_SSL, True))
     client = EvokClient(
         session,
@@ -67,12 +68,12 @@ async def _async_validate(
     try:
         records = await client.async_get_all()
     except EvokAuthError:
-        return "invalid_auth", None
+        return "invalid_auth", []
     except EvokConnectionError:
-        return "cannot_connect", None
+        return "cannot_connect", []
     except EvokError:
-        return "unknown", None
-    return None if records else "no_devices", controller_id(records)
+        return "unknown", []
+    return None if records else "no_devices", records
 
 
 def _address_id(data: Mapping[str, Any]) -> str:
@@ -97,15 +98,18 @@ class EvokConfigFlow(ConfigFlow, domain=DOMAIN):
             self._async_abort_entries_match(
                 {CONF_HOST: user_input[CONF_HOST], CONF_PORT: user_input[CONF_PORT]}
             )
-            error, unique_id = await _async_validate(self.hass, user_input)
+            error, records = await _async_validate(self.hass, user_input)
             if error:
                 errors["base"] = error
             else:
-                await self.async_set_unique_id(unique_id or _address_id(user_input))
+                await self.async_set_unique_id(
+                    controller_id(records) or _address_id(user_input)
+                )
                 # The same controller with a new address
                 self._abort_if_unique_id_configured(updates=user_input)
                 return self.async_create_entry(
-                    title=f"Unipi ({user_input[CONF_HOST]})", data=user_input
+                    title=controller_name(records, user_input[CONF_HOST]),
+                    data=user_input,
                 )
         return self.async_show_form(
             step_id="user",
@@ -143,18 +147,21 @@ class EvokConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         if user_input is not None:
             user_input[CONF_PORT] = int(user_input[CONF_PORT])
-            error, unique_id = await _async_validate(self.hass, user_input)
+            error, records = await _async_validate(self.hass, user_input)
             if error:
                 errors["base"] = error
             else:
-                unique_id = unique_id or _address_id(user_input)
+                unique_id = controller_id(records) or _address_id(user_input)
                 other = await self.async_set_unique_id(unique_id)
                 if other and other.entry_id != entry.entry_id:
                     return self.async_abort(reason="already_configured")
+                title = entry.title
+                if title == f"Unipi ({entry.data[CONF_HOST]})":
+                    title = controller_name(records, user_input[CONF_HOST])
                 return self.async_update_reload_and_abort(
                     entry,
                     unique_id=unique_id,
-                    title=f"Unipi ({user_input[CONF_HOST]})",
+                    title=title,
                     data_updates=user_input,
                 )
         return self.async_show_form(

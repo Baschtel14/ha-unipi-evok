@@ -1,4 +1,4 @@
-"""Relays, digital outputs and user LEDs."""
+"""Relays and digital outputs."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DEV_DIGITAL_OUTPUT, DEV_LED, DEV_RELAY
+from .const import DEV_DIGITAL_OUTPUT, DEV_RELAY
 from .coordinator import EvokConfigEntry
 from .entity import EvokEntity, async_add_dynamic_entities, to_bool
 
@@ -21,18 +21,13 @@ async def async_setup_entry(
     async_add_dynamic_entities(
         entry,
         async_add_entities,
-        frozenset({DEV_RELAY, DEV_DIGITAL_OUTPUT, DEV_LED}),
+        frozenset({DEV_RELAY, DEV_DIGITAL_OUTPUT}),
         EvokSwitch,
     )
 
 
 class EvokSwitch(EvokEntity, SwitchEntity):
-    """Relay (ro), digital output (do) or user LED (led)."""
-
-    @property
-    def translation_key(self) -> str | None:
-        """Only for the icon."""
-        return "led" if self._key[0] == DEV_LED else None
+    """Relay (ro) or digital output (do)."""
 
     @property
     def is_on(self) -> bool | None:

@@ -135,7 +135,7 @@ class EvokEntity(CoordinatorEntity[EvokCoordinator]):
         rec = self.record or {}
         dev = str(rec.get("dev", self._key[0]))
         try:
-            state = await self.coordinator.client.async_set(dev, self._key[1], params)
+            state = await self.coordinator.async_write(dev, self._key[1], params)
         except EvokAuthError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="write_denied"
@@ -146,9 +146,11 @@ class EvokEntity(CoordinatorEntity[EvokCoordinator]):
                 translation_key="write_failed",
                 translation_placeholders={"error": str(err)},
             ) from err
-        self.coordinator.async_merge(
-            [{**state, **params, "dev": dev, "circuit": self._key[1]}]
-        )
+        # Evok can round a value, but older versions return the state before the write
+        for param, value in params.items():
+            if state.get(param) in (None, rec.get(param)):
+                state = {**state, param: value}
+        self.coordinator.async_merge([{**state, "dev": dev, "circuit": self._key[1]}])
 
 
 class EvokPropertyEntity(EvokEntity):

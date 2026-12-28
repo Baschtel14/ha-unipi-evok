@@ -4,14 +4,15 @@ from __future__ import annotations
 
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SSL, CONF_VERIFY_SSL, Platform
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import EvokClient, controller_id
+from .api import EvokClient, controller_id, controller_name
 from .const import (
     CONF_TOKEN,
     CONF_USE_WEBSOCKET,
     DEFAULT_USE_WEBSOCKET,
+    DEV_LED,
     DEV_MODBUS_SLAVE,
     DOMAIN,
 )
@@ -21,6 +22,7 @@ from .entity import device_model
 PLATFORMS = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
+    Platform.LIGHT,
     Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
@@ -51,13 +53,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: EvokConfigEntry) -> bool
         identifiers={(DOMAIN, entry.entry_id)},
         manufacturer="Unipi technology",
         model=device_model(info),
-        name=f"Unipi ({entry.data[CONF_HOST]})",
+        name=controller_name(coordinator.data.values(), entry.data[CONF_HOST]),
         serial_number=str(info["sn"]) if info.get("sn") else None,
         sw_version=coordinator.evok_version,
         configuration_url=client.base_url,
     )
     coordinator.hub_device_id = hub.id
     _remove_misplaced_children(registry, entry)
+    _remove_led_switches(hass, entry)
 
     @callback
     def _update_version() -> None:
@@ -81,8 +84,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: EvokConfigEntry) -> bool
 
 @callback
 def _identify_by_serial_number(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
-    """Replace the former unique ID host:port, the address can change."""
-    unique_id = controller_id(entry.runtime_data.data.values())
+    """Replace the former unique ID host:port and title, the address can change."""
+    records = entry.runtime_data.data.values()
+    host = entry.data[CONF_HOST]
+    if entry.title == f"Unipi ({host})":
+        hass.config_entries.async_update_entry(
+            entry, title=controller_name(records, host)
+        )
+    unique_id = controller_id(records)
     if unique_id is None or entry.unique_id == unique_id:
         return
     if hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, unique_id):
@@ -109,6 +118,16 @@ def _remove_misplaced_children(
         )
         if child is not None:
             registry.async_remove_device(child.id)
+
+
+@callback
+def _remove_led_switches(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
+    """Remove the switches of the user LEDs, since 1.3.0 they are lights."""
+    registry = er.async_get(hass)
+    prefix = f"{entry.entry_id}_{DEV_LED}_"
+    for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
+        if entity.domain == Platform.SWITCH and entity.unique_id.startswith(prefix):
+            registry.async_remove(entity.entity_id)
 
 
 async def _async_reload_on_update(hass: HomeAssistant, entry: EvokConfigEntry) -> None:

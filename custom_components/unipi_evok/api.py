@@ -81,6 +81,17 @@ def controller_info(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
     return {}
 
 
+def controller_name(records: Iterable[dict[str, Any]], host: str) -> str:
+    """Return the name of the controller, e.g. Unipi M203 SN87.
+
+    The entity IDs start with it, so it has the address only without a serial number.
+    """
+    if (unique_id := controller_id(records)) is None:
+        return f"Unipi ({host})"
+    model, serial = unique_id.upper().rsplit("-SN", 1)
+    return f"Unipi {model} SN{serial}"
+
+
 def controller_id(records: Iterable[dict[str, Any]]) -> str | None:
     """Return the host name Unipi OS gives the controller, e.g. m203-sn87.
 

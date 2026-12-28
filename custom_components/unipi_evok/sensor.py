@@ -54,7 +54,13 @@ async def async_setup_entry(
 
 
 class EvokSensor(EvokEntity, SensorEntity):
+    """Analog input (ai) or temperature sensor (temp)."""
+
     _attr_state_class = SensorStateClass.MEASUREMENT
+
+    @property
+    def entity_registry_enabled_default(self) -> bool:
+        return self._key[0] != DEV_ANALOG_INPUT
 
     @property
     def device_class(self) -> SensorDeviceClass | None:

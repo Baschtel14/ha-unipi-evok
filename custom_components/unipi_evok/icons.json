@@ -5,6 +5,14 @@
         "default": "mdi:counter"
       }
     },
+    "light": {
+      "led": {
+        "default": "mdi:led-off",
+        "state": {
+          "on": "mdi:led-on"
+        }
+      }
+    },
     "number": {
       "pwm_duty": {
         "default": "mdi:square-wave"
@@ -21,14 +29,6 @@
     "sensor": {
       "counter": {
         "default": "mdi:counter"
-      }
-    },
-    "switch": {
-      "led": {
-        "default": "mdi:led-off",
-        "state": {
-          "on": "mdi:led-on"
-        }
       }
     }
   }

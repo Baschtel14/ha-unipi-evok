@@ -68,6 +68,7 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
         self.client = client
         self.evok_version: str | None = None
         self.websocket_connected = False
+        self._writes = 0
 
     @property
     def controller_info(self) -> dict[str, Any]:
@@ -138,14 +139,18 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
     def _store_address(self, old: str, new: str) -> None:
         _LOGGER.info("%s has moved from %s to %s", self._expected_id, old, new)
         entry = self.config_entry
-        title = entry.title.replace(f"({old})", f"({new})")
         self.hass.config_entries.async_update_entry(
-            entry, title=title, data={**entry.data, CONF_HOST: new}
+            entry, data={**entry.data, CONF_HOST: new}
         )
 
     async def _async_update_data(self) -> dict[Key, dict[str, Any]]:
         try:
-            records = await self._async_get_records()
+            # A write during the request can make its result outdated
+            for _ in range(3):
+                writes = self._writes
+                records = await self._async_get_records()
+                if writes == self._writes:
+                    break
         except EvokAuthError as err:
             raise ConfigEntryAuthFailed from err
         except EvokError as err:
@@ -156,6 +161,15 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
             if (key := record_key(rec)) is not None:
                 data[key] = rec
         return data
+
+    async def async_write(
+        self, dev: str, circuit: str, params: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Set parameters of a circuit, return its new state if Evok tells it."""
+        try:
+            return await self.client.async_set(dev, circuit, params)
+        finally:
+            self._writes += 1
 
     @callback
     def async_merge(self, records: list[dict[str, Any]]) -> None:

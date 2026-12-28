@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 from homeassistant.components.number import NumberDeviceClass, NumberEntity, NumberMode
 from homeassistant.const import (
     PERCENTAGE,
@@ -13,11 +15,13 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api import Key
 from .const import DEV_ANALOG_OUTPUT, DEV_DIGITAL_OUTPUT
-from .coordinator import EvokConfigEntry
+from .coordinator import EvokConfigEntry, EvokCoordinator
 from .entity import EvokEntity, EvokPropertyEntity, async_add_dynamic_entities
 
-PARALLEL_UPDATES = 1
+# EvokNumberBase queues the writes, a newer value has to replace a waiting one
+PARALLEL_UPDATES = 0
 
 UNIT_MAP = {
     "V": (NumberDeviceClass.VOLTAGE, UnitOfElectricPotential.VOLT),
@@ -45,9 +49,52 @@ async def async_setup_entry(
         )
 
 
-class EvokNumber(EvokEntity, NumberEntity):
+class EvokNumberBase(EvokEntity, NumberEntity):
+    """Number which can be changed faster than Evok writes it.
+
+    The arrow keys of an input box send a value per step. The entity has the
+    newest one at once, otherwise the answer to an earlier step would put the
+    input box back. Steps in between are not written.
+    """
+
+    _param: str
+
+    def __init__(self, coordinator: EvokCoordinator, key: Key, *args: str) -> None:
+        super().__init__(coordinator, key, *args)
+        self._requested: float | None = None
+        self._request = 0
+        self._write_lock = asyncio.Lock()
+
+    @property
+    def native_value(self) -> float | None:
+        if self._requested is not None:
+            return self._requested
+        try:
+            return float((self.record or {}).get(self._param))
+        except (TypeError, ValueError):
+            return None
+
+    async def async_set_native_value(self, value: float) -> None:
+        self._request += 1
+        request = self._request
+        self._requested = value
+        self.async_write_ha_state()
+        async with self._write_lock:
+            if request != self._request:
+                return
+            try:
+                await self._async_write(**{self._param: value})
+            finally:
+                if request == self._request:
+                    self._requested = None
+                    self.async_write_ha_state()
+
+
+class EvokNumber(EvokNumberBase):
     """Analog output, its unit and range depend on the mode."""
 
+    _param = "value"
+    _attr_entity_registry_enabled_default = False
     _attr_native_step = 0.01
     _attr_mode = NumberMode.BOX
 
@@ -71,48 +118,52 @@ class EvokNumber(EvokEntity, NumberEntity):
     def native_max_value(self) -> float:
         return ((self.record or {}).get("range") or (0, 10))[1]
 
-    @property
-    def native_value(self) -> float | None:
-        try:
-            return float((self.record or {}).get("value"))
-        except (TypeError, ValueError):
-            return None
 
-    async def async_set_native_value(self, value: float) -> None:
-        await self._async_write(value=value)
-
-
-class EvokPwmDuty(EvokPropertyEntity, NumberEntity):
+class EvokPwmDuty(EvokPropertyEntity, EvokNumberBase):
     """Duty cycle of a digital output, 0 turns the PWM off."""
 
+    _param = "pwm_duty"
     _attr_native_unit_of_measurement = PERCENTAGE
     _attr_native_min_value = 0
     _attr_native_max_value = 100
     _attr_native_step = 0.1
-
-    @property
-    def native_value(self) -> float | None:
-        return (self.record or {}).get("pwm_duty")
-
-    async def async_set_native_value(self, value: float) -> None:
-        await self._async_write(pwm_duty=value)
+    _attr_mode = NumberMode.BOX
 
 
-class EvokPwmFrequency(EvokPropertyEntity, NumberEntity):
+class EvokPwmFrequency(EvokPropertyEntity, EvokNumberBase):
     """PWM frequency, shared by the digital outputs of a group."""
 
+    _param = "pwm_freq"
     _attr_device_class = NumberDeviceClass.FREQUENCY
     _attr_entity_category = EntityCategory.CONFIG
     _attr_native_unit_of_measurement = UnitOfFrequency.HERTZ
-    _attr_native_min_value = 0.1
+    # Evok refuses 0, but the browser counts the steps from the minimum
+    _attr_native_min_value = 0
     # Limit of the hardware timer, Evok refuses more on outputs with a lower one
     _attr_native_max_value = 50000
-    _attr_native_step = 0.1
     _attr_mode = NumberMode.BOX
 
     @property
     def native_value(self) -> float | None:
-        return (self.record or {}).get("pwm_freq")
+        """Return the frequency by the step.
 
-    async def async_set_native_value(self, value: float) -> None:
-        await self._async_write(pwm_freq=value)
+        Evok rounds e.g. 20010 Hz to 20008.3 Hz, a step up would end there again.
+        """
+        if (freq := super().native_value) is None or self._requested is not None:
+            return freq
+        step = self._step(freq)
+        return round(round(freq / step) * step, 1)
+
+    @property
+    def native_step(self) -> float:
+        return self._step(super().native_value or 0)
+
+    @staticmethod
+    def _step(freq: float) -> float:
+        """Return a step the hardware timer can follow.
+
+        It divides 48 MHz, so the possible frequencies are freq² / 48 MHz apart,
+        with a margin for the rounding.
+        """
+        gap = 1.1 * freq**2 / 48_000_000
+        return next((step for step in (0.1, 1, 10) if gap <= step), 100)
