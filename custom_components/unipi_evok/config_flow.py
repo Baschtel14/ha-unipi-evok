@@ -20,6 +20,7 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -39,20 +40,27 @@ from .api import (
     is_controller_id,
 )
 from .const import (
+    CONF_BUTTONS,
     CONF_DEVICE_STRUCTURE,
+    CONF_HOLD_REPEAT,
+    CONF_HOLD_TIME,
     CONF_OUTPUT_TYPE,
     CONF_SCAN_INTERVAL,
     CONF_TOKEN,
     CONF_USE_WEBSOCKET,
+    DEFAULT_HOLD_REPEAT,
+    DEFAULT_HOLD_TIME,
     DEFAULT_PORT,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_USE_WEBSOCKET,
+    DEV_DIGITAL_INPUT,
     DOMAIN,
     OUTPUT_LIGHT,
     OUTPUT_SWITCH,
     STRUCTURE_PORTS,
     STRUCTURE_SECTIONS,
 )
+from .entity import LABELS, circuit_name
 
 TOKEN_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
@@ -259,13 +267,29 @@ def _select(translation_key: str, *options: str) -> SelectSelector:
     )
 
 
+def _milliseconds(minimum: int, maximum: int) -> NumberSelector:
+    return NumberSelector(
+        NumberSelectorConfig(
+            min=minimum,
+            max=maximum,
+            step=50,
+            unit_of_measurement="ms",
+            mode=NumberSelectorMode.BOX,
+        )
+    )
+
+
 class EvokOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
+        errors: dict[str, str] = {}
         if user_input is not None:
-            user_input[CONF_SCAN_INTERVAL] = int(user_input[CONF_SCAN_INTERVAL])
-            return self.async_create_entry(data=user_input)
+            for key in (CONF_SCAN_INTERVAL, CONF_HOLD_TIME, CONF_HOLD_REPEAT):
+                user_input[key] = int(user_input[key])
+            if user_input[CONF_USE_WEBSOCKET] or not user_input[CONF_BUTTONS]:
+                return self.async_create_entry(data=user_input)
+            errors[CONF_BUTTONS] = "websocket_required"
         schema = vol.Schema(
             {
                 vol.Required(
@@ -287,11 +311,43 @@ class EvokOptionsFlow(OptionsFlow):
                 vol.Required(CONF_OUTPUT_TYPE, default=OUTPUT_SWITCH): _select(
                     CONF_OUTPUT_TYPE, OUTPUT_SWITCH, OUTPUT_LIGHT
                 ),
+                vol.Optional(CONF_BUTTONS, default=list): SelectSelector(
+                    SelectSelectorConfig(
+                        options=self._digital_inputs(),
+                        multiple=True,
+                        mode=SelectSelectorMode.DROPDOWN,
+                    )
+                ),
+                vol.Required(CONF_HOLD_TIME, default=DEFAULT_HOLD_TIME): _milliseconds(
+                    200, 5000
+                ),
+                vol.Required(
+                    CONF_HOLD_REPEAT, default=DEFAULT_HOLD_REPEAT
+                ): _milliseconds(0, 5000),
             }
         )
         return self.async_show_form(
             step_id="init",
             data_schema=self.add_suggested_values_to_schema(
-                schema, self.config_entry.options
+                schema, user_input or self.config_entry.options
             ),
+            errors=errors,
         )
+
+    @callback
+    def _digital_inputs(self) -> list[SelectOptionDict]:
+        """Return the digital inputs, without a connection only the selected ones."""
+        entry = self.config_entry
+        names = {
+            circuit: f"{LABELS[DEV_DIGITAL_INPUT]} {circuit.replace('_', '.')}"
+            for circuit in entry.options.get(CONF_BUTTONS, ())
+        }
+        if entry.state is ConfigEntryState.LOADED:
+            coordinator = entry.runtime_data
+            for key in coordinator.data:
+                if key[0] == DEV_DIGITAL_INPUT:
+                    names[key[1]] = circuit_name(coordinator, key)
+        return [
+            SelectOptionDict(value=circuit, label=names[circuit])
+            for circuit in sorted(names)
+        ]

@@ -9,6 +9,9 @@ CONF_USE_WEBSOCKET = "use_websocket"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_DEVICE_STRUCTURE = "device_structure"
 CONF_OUTPUT_TYPE = "output_type"
+CONF_BUTTONS = "buttons"
+CONF_HOLD_TIME = "hold_time"
+CONF_HOLD_REPEAT = "hold_repeat"
 
 STRUCTURE_SECTIONS = "sections"
 STRUCTURE_PORTS = "ports"
@@ -18,6 +21,12 @@ OUTPUT_LIGHT = "light"
 DEFAULT_PORT = 8080
 DEFAULT_SCAN_INTERVAL = 30
 DEFAULT_USE_WEBSOCKET = True
+# In milliseconds
+DEFAULT_HOLD_TIME = 500
+DEFAULT_HOLD_REPEAT = 250
+
+# Event on the bus of Home Assistant for the digital inputs used as buttons
+EVENT_KEYPRESS = f"{DOMAIN}.keypress"
 
 # Evok 2.x names -> Evok 3.x names
 DEV_ALIASES = {"relay": "ro", "input": "di", "output": "do"}

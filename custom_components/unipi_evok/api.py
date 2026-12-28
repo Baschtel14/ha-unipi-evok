@@ -136,6 +136,15 @@ class EvokClient:
         return f"{'https' if self._ssl else 'http'}://{self.host}:{self.port}"
 
     @property
+    def web_url(self) -> str:
+        """Return the address of the web interface (evok-web).
+
+        Its web server uses the default ports and also passes on the API, so a
+        connection by HTTPS already goes through it.
+        """
+        return self.base_url if self._ssl else f"http://{self.host}"
+
+    @property
     def ws_url(self) -> str:
         return f"{'wss' if self._ssl else 'ws'}://{self.host}:{self.port}/ws"
 

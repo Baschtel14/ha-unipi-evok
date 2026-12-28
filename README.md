@@ -15,6 +15,7 @@ Custom integration that connects Unipi controllers to Home Assistant through the
 - **Live updates:** push over WebSocket, with regular polling as a fallback.
 - **Automatic discovery:** controllers are found through the DHCP data of Home Assistant.
 - **Handles IP address changes:** the controller is identified by model and serial number and found again by mDNS or DHCP.
+- **Buttons:** digital inputs can be used as push buttons with short press and hold, also in [Switch Manager](#buttons).
 - **Dimmable lights:** digital outputs with PWM can be used as lights with brightness instead of switches.
 - **Selectable device structure:** one device per built-in section or one device per port.
 - **Extension modules:** new modules and I/Os are added without a restart.
@@ -83,9 +84,13 @@ The connection can be changed later with **Reconfigure**.
 | Polling interval | 30 s | Time between full polls |
 | Device structure | Sections | One device per section or one device per port, see [Devices](#devices) |
 | Digital outputs with PWM | Switch | Switch with a separate PWM duty cycle, or one dimmable light |
+| Digital inputs used as buttons | None | Inputs with a push button, see [Buttons](#buttons) |
+| Hold after | 500 ms | A longer press is a hold, a shorter one a normal press |
+| Repeat hold every | 250 ms | Interval of the repeated `hold` event, 0 sends it only once |
 
 - **Changing the device structure** moves the entities to new devices. Entity IDs and history are kept. The areas of the old devices and automations that use these devices have to be set again.
 - **Changing the type of the digital outputs** removes their entities and creates new ones with other entity IDs (`switch.` or `light.`). Automations and dashboards have to be adjusted, and the history does not carry over.
+- **Changing the buttons** removes the binary sensor of the input and creates an event entity, or the other way round (`binary_sensor.` or `event.`). Automations and dashboards have to be adjusted, and the history does not carry over.
 
 ## Entities
 
@@ -97,7 +102,7 @@ Which entities are created depends on the hardware.
 |---|---|---|
 | `ro` | Switch | Relay |
 | `do` | Switch or light | Digital output, a dimmable light if selected in the options |
-| `di` | Binary sensor | Digital input |
+| `di` | Binary sensor or event | Digital input, an event entity if selected as a button in the options |
 | `led` | Light | User LED, on/off only |
 | `temp` | Sensor | 1-Wire temperature |
 | `modbus_slave` | Binary sensor (diagnostic) | Communication with a section or an extension |
@@ -129,12 +134,60 @@ Enable these in the entity settings of the device if you need them.
 - **PWM duty cycle:** a value above 0 replaces the switch state of the output. Using the switch ends the PWM.
 - **PWM frequency:** it applies to all outputs of the same group. The step size grows at high frequencies because the hardware cannot produce every value.
 
+## Buttons
+
+A digital input cannot tell whether a push button or a switch is connected to it. Select the inputs with a push button in the options. The WebSocket has to be turned on because polling is too slow for buttons.
+
+Every press is sent as the event `unipi_evok.keypress` on the event bus and also updates the event entity:
+
+| Moment | `type` on the event bus | Event entity |
+|---|---|---|
+| Button pressed | `init` | `press_start` |
+| Released after a short press | `press` | `press_end` |
+| Held, repeated until the release | `hold` | `long_press_start` (once) |
+| Released after a hold | `hold_released` | `long_press_end` |
+
+`hold` is repeated for up to 60 seconds. If the connection is lost during a hold, `hold_released` is sent right away.
+
+```yaml
+event_type: unipi_evok.keypress
+data:
+  id: m203-sn87_1_01  # controller and circuit
+  type: press
+  circuit: "1_01"
+  name: Digital input 1.01
+  entity_id: event.digital_input_1_01
+```
+
+`hold` also contains `repeat`, which starts at 0. Example of an automation trigger:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: unipi_evok.keypress
+    event_data:
+      id: m203-sn87_1_01
+      type: press
+```
+
+### Switch Manager
+
+1. Copy [`unipi-evok-button.yaml`](blueprints/switch_manager/unipi-evok-button.yaml) to `/config/blueprints/switch_manager/`.
+2. Run the action `switch_manager.reload` or restart Home Assistant.
+3. Add a switch with the blueprint **Unipi digital input (button)** for every button. The identifier is the `id` of the event, e.g. `m203-sn87_1_01`.
+
+The action **hold** runs with every repeated event, e.g. to dim a light step by step. The option to loop until the release is not needed.
+
 ## Devices
 
 - **Controller:** main device with model, serial number and Evok version, e.g. "Unipi M203 SN87". 1-Wire sensors belong to it.
 - **Sections (default):** the built-in I/O groups are child devices of the controller.
 - **Ports (option):** every relay, input and output is a child device with all its entities, e.g. a digital input with its counter and debounce time. User LEDs and the communication status of the sections then belong to the controller.
 - **Extension modules:** separate devices connected through the controller. Every unit on a serial bus (Modbus RTU) counts as an extension.
+
+## Web interface
+
+**Visit** on the device page of the controller opens the Evok web interface at `http://<host>/`. It is part of the optional package `evok-web` and can be installed on the controller with `sudo apt install evok-web`. If the integration is connected by HTTPS, the address and port of this connection are used.
 
 ## IP address changes
 

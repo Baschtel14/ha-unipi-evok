@@ -2,7 +2,13 @@
 
 from __future__ import annotations
 
-from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SSL, CONF_VERIFY_SSL, Platform
+from homeassistant.const import (
+    CONF_HOST,
+    CONF_PORT,
+    CONF_SSL,
+    CONF_VERIFY_SSL,
+    Platform,
+)
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -13,6 +19,7 @@ from .const import (
     CONF_USE_WEBSOCKET,
     DEFAULT_USE_WEBSOCKET,
     DEV_DEVICE_INFO,
+    DEV_DIGITAL_INPUT,
     DEV_DIGITAL_OUTPUT,
     DEV_LED,
     DEV_MODBUS_SLAVE,
@@ -24,6 +31,7 @@ from .entity import device_model
 PLATFORMS = [
     Platform.BINARY_SENSOR,
     Platform.BUTTON,
+    Platform.EVENT,
     Platform.LIGHT,
     Platform.NUMBER,
     Platform.SELECT,
@@ -59,12 +67,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: EvokConfigEntry) -> bool
         name=controller_name(coordinator.data.values(), entry.data[CONF_HOST]),
         serial_number=str(info["sn"]) if info.get("sn") else None,
         sw_version=coordinator.evok_version,
-        configuration_url=client.base_url,
+        configuration_url=coordinator.client.web_url,
     )
     coordinator.hub_device_id = hub.id
     _remove_misplaced_children(registry, entry)
     _remove_led_switches(hass, entry)
-    _remove_replaced_outputs(hass, entry)
+    _remove_replaced_entities(hass, entry)
 
     @callback
     def _update_version() -> None:
@@ -168,16 +176,22 @@ def _remove_led_switches(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
 
 
 @callback
-def _remove_replaced_outputs(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
-    """Remove the entities of the other type of the digital outputs."""
+def _remove_replaced_entities(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
+    """Remove the entities of the other type of digital inputs and outputs."""
     registry = er.async_get(hass)
     coordinator = entry.runtime_data
     for (dev, circuit), rec in coordinator.data.items():
-        if dev != DEV_DIGITAL_OUTPUT:
-            continue
         unique_id = f"{entry.entry_id}_{dev}_{circuit}"
-        replaced = [(Platform.LIGHT, unique_id)]
-        if coordinator.is_dimmable_light(rec):
+        if dev == DEV_DIGITAL_INPUT:
+            button = coordinator.is_button(rec)
+            replaced = [
+                (Platform.BINARY_SENSOR if button else Platform.EVENT, unique_id)
+            ]
+        elif dev != DEV_DIGITAL_OUTPUT:
+            continue
+        elif not coordinator.is_dimmable_light(rec):
+            replaced = [(Platform.LIGHT, unique_id)]
+        else:
             replaced = [
                 (Platform.SWITCH, unique_id),
                 (Platform.NUMBER, f"{unique_id}_pwm_duty"),

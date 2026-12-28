@@ -1,0 +1,26 @@
+name: Unipi digital input (button)
+service: Unipi Evok
+event_type: unipi_evok.keypress
+identifier_key: id
+info: >-
+  Select the digital input as a button in the options of the Unipi Neuron (Evok)
+  integration. The identifier is the controller and the circuit, e.g.
+  m203-sn87_1_01. Create one switch per button.
+buttons:
+  - actions:
+      - title: init
+        conditions:
+          - key: type
+            value: init
+      - title: press
+        conditions:
+          - key: type
+            value: press
+      - title: hold
+        conditions:
+          - key: type
+            value: hold
+      - title: hold (released)
+        conditions:
+          - key: type
+            value: hold_released

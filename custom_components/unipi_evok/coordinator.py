@@ -33,6 +33,7 @@ from .api import (
     record_key,
 )
 from .const import (
+    CONF_BUTTONS,
     CONF_DEVICE_STRUCTURE,
     CONF_OUTPUT_TYPE,
     CONF_SCAN_INTERVAL,
@@ -75,6 +76,8 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
         self.evok_version: str | None = None
         self.websocket_connected = False
         self._writes = 0
+        # Changes since the start of the last poll, they are newer than its result
+        self._changes: dict[Key, dict[str, Any]] = {}
 
     @property
     def controller_info(self) -> dict[str, Any]:
@@ -98,6 +101,11 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
             self.config_entry.options.get(CONF_OUTPUT_TYPE) == OUTPUT_LIGHT
             and "PWM" in (rec.get("modes") or ())
         )
+
+    def is_button(self, rec: dict[str, Any]) -> bool:
+        """Return if a digital input is used as a button."""
+        buttons = self.config_entry.options.get(CONF_BUTTONS, ())
+        return str(rec["circuit"]) in buttons
 
     def is_section(self, unit: str) -> bool:
         """Return if a unit is a built-in section of the controller.
@@ -184,6 +192,7 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
             # A write during the request can make its result outdated
             for _ in range(3):
                 writes = self._writes
+                self._changes = {}
                 records = await self._async_get_records()
                 if writes == self._writes:
                     break
@@ -196,6 +205,8 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
         for rec in records:
             if (key := record_key(rec)) is not None:
                 data[key] = rec
+        for key, rec in self._changes.items():
+            data[key] = {**data.get(key, {}), **rec}
         return data
 
     async def async_write(
@@ -215,6 +226,7 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
         for rec in records:
             if (key := record_key(rec)) is None:
                 continue
+            self._changes[key] = {**self._changes.get(key, {}), **rec}
             merged = {**data.get(key, {}), **rec}
             if merged != data.get(key):
                 data[key] = merged

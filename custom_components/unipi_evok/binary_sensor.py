@@ -32,7 +32,11 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: EvokConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     async_add_dynamic_entities(
-        entry, async_add_entities, frozenset({DEV_DIGITAL_INPUT}), EvokBinarySensor
+        entry,
+        async_add_entities,
+        frozenset({DEV_DIGITAL_INPUT}),
+        EvokBinarySensor,
+        lambda rec: not entry.runtime_data.is_button(rec),
     )
     async_add_dynamic_entities(
         entry, async_add_entities, frozenset({DEV_MODBUS_SLAVE}), EvokUnitStatus

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.0
+
+### Added
+- Digital inputs can be used as buttons, selected in the options. They get an event entity instead of the binary sensor and send the event `unipi_evok.keypress` with `init`, `press`, `hold` (repeated) and `hold_released`. A change creates new entities with other entity IDs.
+- Options for the hold time and the repeat interval of the buttons.
+- Blueprint for Switch Manager.
+
+### Changed
+- The **Visit** button of the controller opens the Evok web interface instead of the API.
+
+### Fixed
+- A change received by WebSocket during a poll is no longer overwritten by the older poll result.
+
 ## 1.5.0
 
 ### Added
