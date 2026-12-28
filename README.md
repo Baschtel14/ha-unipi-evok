@@ -40,14 +40,10 @@ Neue Circuits (z. B. Erweiterungsmodule) werden zur Laufzeit automatisch ergänz
 ## Entitäts-IDs
 Der Controller heißt nach Modell und Seriennummer, z. B. "Unipi M203 SN87". Neue Entitäts-IDs beginnen damit (`switch.unipi_m203_sn87_...`) und hängen nicht von der IP-Adresse ab. Vor 1.3.0 angelegte Entitäten behalten ihre ID, damit Automationen und Dashboards weiter funktionieren.
 
-## Umstieg auf 1.3.0
-- Die User-LEDs sind Lampen (`light.`) statt Schalter (`switch.`). Die alten Schalter werden entfernt; Automationen und Dashboards anpassen.
-- `ai` und `ao` sind nur bei neu angelegten Entitäten deaktiviert, vorhandene bleiben aktiv.
-
 ## Geräte
 - Controller: Hauptgerät mit Modell, Seriennummer und Evok-Version. 1-Wire-Temperatursensoren hängen direkt daran.
 - Eingebaute Sektionen (z. B. `1_01`) sind Child Devices des Controllers.
-- Erweiterungsmodule (z. B. `xS51_01`) sind eigene Geräte, die über den Controller verbunden sind. Alles am seriellen Bus (RTU) gilt als Erweiterung, auch mit rein numerischem Namen.
+- Erweiterungsmodule (z. B. `xS51_01`) sind eigene Geräte, die über den Controller verbunden sind. Alles am seriellen Bus (RTU) gilt als Erweiterung.
 
 ## Wechsel der IP-Adresse
 Der Controller wird über Modell und Seriennummer erkannt (z. B. `m203-sn87`), nicht über die Adresse.
