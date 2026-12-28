@@ -72,12 +72,30 @@
         "title": "Options",
         "data": {
           "use_websocket": "Use WebSocket push",
-          "scan_interval": "Polling interval"
+          "scan_interval": "Polling interval",
+          "device_structure": "Device structure",
+          "output_type": "Digital outputs with PWM"
         },
         "data_description": {
           "use_websocket": "Requires `enabled: true` for the WebSocket in the Evok config. Polling stays active as fallback.",
-          "scan_interval": "Seconds between full REST polls."
+          "scan_interval": "Seconds between full REST polls.",
+          "device_structure": "Sections: one device per built-in section. Ports: one device per relay, input and output with all its entities. After a change, the entities are assigned to new devices. Entity IDs and history are kept, but the areas of the old devices and automations that use these devices have to be set again.",
+          "output_type": "Switch: separate entities for on/off and the PWM duty cycle. Light: one dimmable light. Attention: a change removes the entities of the outputs and creates new ones with other entity IDs (switch. or light.). Automations and dashboards have to be adjusted, the history does not carry over."
         }
+      }
+    }
+  },
+  "selector": {
+    "device_structure": {
+      "options": {
+        "sections": "Sections",
+        "ports": "Ports"
+      }
+    },
+    "output_type": {
+      "options": {
+        "switch": "Switch with separate PWM entity",
+        "light": "Dimmable light"
       }
     }
   },
@@ -101,6 +119,9 @@
       },
       "websocket": {
         "name": "WebSocket"
+      },
+      "section_communication": {
+        "name": "Section {number} communication"
       }
     },
     "sensor": {
@@ -122,6 +143,9 @@
       },
       "pwm_freq": {
         "name": "{circuit} PWM frequency"
+      },
+      "debounce": {
+        "name": "{circuit} debounce time"
       }
     },
     "select": {

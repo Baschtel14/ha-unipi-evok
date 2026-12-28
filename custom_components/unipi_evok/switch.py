@@ -23,6 +23,9 @@ async def async_setup_entry(
         async_add_entities,
         frozenset({DEV_RELAY, DEV_DIGITAL_OUTPUT}),
         EvokSwitch,
+        lambda rec: (
+            rec["dev"] == DEV_RELAY or not entry.runtime_data.is_dimmable_light(rec)
+        ),
     )
 
 

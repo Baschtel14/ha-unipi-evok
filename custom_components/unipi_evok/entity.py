@@ -7,6 +7,7 @@ from typing import Any
 
 from homeassistant.core import callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.device_registry import ChildDeviceInfo, DeviceInfo
 from homeassistant.helpers.entity import Entity
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
@@ -36,6 +37,13 @@ LABELS = {
     DEV_RELAY: "Relay",
     DEV_TEMPERATURE: "Temperature",
 }
+PORT_DEVS = {
+    DEV_ANALOG_INPUT,
+    DEV_ANALOG_OUTPUT,
+    DEV_DIGITAL_INPUT,
+    DEV_DIGITAL_OUTPUT,
+    DEV_RELAY,
+}
 
 
 def to_bool(value: Any) -> bool:
@@ -62,11 +70,45 @@ def unit_of(key: Key) -> str | None:
     return circuit.rsplit("_", 1)[0]
 
 
+def circuit_name(coordinator: EvokCoordinator, key: Key) -> str:
+    """Return the alias of a circuit or a name like Relay 2.01."""
+    dev, circuit = key
+    alias = coordinator.data.get(key, {}).get("alias")
+    return alias or f"{LABELS[dev]} {circuit.replace('_', '.')}"
+
+
+def is_port_device(coordinator: EvokCoordinator, key: Key) -> bool:
+    """Return if the circuit has its own device."""
+    return coordinator.port_devices and key[0] in PORT_DEVS
+
+
 def device_info(coordinator: EvokCoordinator, key: Key) -> DeviceInfo | ChildDeviceInfo:
-    """Return the device of a record: the controller, a section or an extension."""
-    entry_id = coordinator.config_entry.entry_id
+    """Return the device of a record: controller, section, port or extension."""
     unit = unit_of(key)
-    if unit is None:
+    if not is_port_device(coordinator, key):
+        return unit_device_info(coordinator, unit)
+    entry_id = coordinator.config_entry.entry_id
+    parent_id = coordinator.hub_device_id
+    if unit is not None and not coordinator.is_section(unit):
+        # The extension has to exist before its ports
+        registry = dr.async_get(coordinator.hass)
+        parent_id = registry.async_get_or_create(
+            config_entry_id=entry_id, **unit_device_info(coordinator, unit)
+        ).id
+    return ChildDeviceInfo(
+        identifiers={(DOMAIN, f"{entry_id}_{key[0]}_{key[1]}")},
+        name=circuit_name(coordinator, key),
+        parent_device_id=parent_id,
+    )
+
+
+def unit_device_info(
+    coordinator: EvokCoordinator, unit: str | None
+) -> DeviceInfo | ChildDeviceInfo:
+    """Return the device of a Modbus unit, None is the controller."""
+    entry_id = coordinator.config_entry.entry_id
+    # Without section devices the rest of a section belongs to the controller
+    if unit is None or (coordinator.port_devices and coordinator.is_section(unit)):
         return DeviceInfo(identifiers={(DOMAIN, entry_id)})
     identifiers = {(DOMAIN, f"{entry_id}_{unit}")}
     if coordinator.is_section(unit):
@@ -114,12 +156,16 @@ class EvokEntity(CoordinatorEntity[EvokCoordinator]):
         self._attr_unique_id = f"{entry_id}_{dev}_{circuit}"
         self._attr_device_info = device_info(coordinator, key)
         # Without a label the name comes from the translations
-        if (label := LABELS.get(dev)) is not None:
-            alias = (self.record or {}).get("alias")
-            self._set_name(alias or f"{label} {circuit.replace('_', '.')}")
+        if dev in LABELS:
+            self._set_name(
+                None
+                if is_port_device(coordinator, key)
+                else circuit_name(coordinator, key)
+            )
 
-    def _set_name(self, circuit_name: str) -> None:
-        self._attr_name = circuit_name
+    def _set_name(self, circuit: str | None) -> None:
+        """Set the name, None if the device already has the name of the circuit."""
+        self._attr_name = circuit
 
     @property
     def record(self) -> dict[str, Any] | None:
@@ -166,8 +212,16 @@ class EvokPropertyEntity(EvokEntity):
         super().__init__(coordinator, key)
         self._attr_unique_id = f"{self._attr_unique_id}_{prop}"
 
-    def _set_name(self, circuit_name: str) -> None:
-        self._attr_translation_placeholders = {"circuit": circuit_name}
+    def _set_name(self, circuit: str | None) -> None:
+        self._attr_translation_placeholders = {"circuit": circuit or ""}
+
+    @property
+    def name(self) -> str | None:
+        """Return the translated name, it starts with the circuit if it has one."""
+        if not isinstance(name := super().name, str):
+            return name
+        name = name.strip()
+        return name[:1].upper() + name[1:]
 
     async def _async_write(self, **params: Any) -> None:
         await super()._async_write(**params)

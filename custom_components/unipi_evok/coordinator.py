@@ -33,10 +33,14 @@ from .api import (
     record_key,
 )
 from .const import (
+    CONF_DEVICE_STRUCTURE,
+    CONF_OUTPUT_TYPE,
     CONF_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DEV_MODBUS_SLAVE,
     DOMAIN,
+    OUTPUT_LIGHT,
+    STRUCTURE_PORTS,
 )
 
 _LOGGER = logging.getLogger(__name__)
@@ -82,6 +86,18 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
         """Return the ID of the configured controller, None if it has no serial number."""
         unique_id = self.config_entry.unique_id
         return unique_id if is_controller_id(unique_id) else None
+
+    @property
+    def port_devices(self) -> bool:
+        """Return if every port is a device instead of every section."""
+        return self.config_entry.options.get(CONF_DEVICE_STRUCTURE) == STRUCTURE_PORTS
+
+    def is_dimmable_light(self, rec: dict[str, Any]) -> bool:
+        """Return if a digital output is a light, it needs PWM for the brightness."""
+        return (
+            self.config_entry.options.get(CONF_OUTPUT_TYPE) == OUTPUT_LIGHT
+            and "PWM" in (rec.get("modes") or ())
+        )
 
     def is_section(self, unit: str) -> bool:
         """Return if a unit is a built-in section of the controller.

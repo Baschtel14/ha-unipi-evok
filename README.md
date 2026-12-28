@@ -11,11 +11,12 @@ Custom integration that connects Unipi controllers to Home Assistant through the
 ## Features
 
 - **Inputs and outputs:** relays, digital inputs and outputs, analog inputs and outputs, user LEDs and 1-Wire temperature sensors.
-- **Advanced I/O functions:** pulse counters with reset, PWM duty cycle and frequency, and the mode of analog channels (e.g. voltage or current).
+- **Advanced I/O functions:** pulse counters with reset, PWM duty cycle and frequency, the debounce time of digital inputs, and the mode of analog channels (e.g. voltage or current).
 - **Live updates:** push over WebSocket, with regular polling as a fallback.
 - **Automatic discovery:** controllers are found through the DHCP data of Home Assistant.
 - **Handles IP address changes:** the controller is identified by model and serial number and found again by mDNS or DHCP.
-- **Clear device structure:** the controller, its built-in sections and its extension modules are separate devices.
+- **Dimmable lights:** digital outputs with PWM can be used as lights with brightness instead of switches.
+- **Selectable device structure:** one device per built-in section or one device per port.
 - **Extension modules:** new modules and I/Os are added without a restart.
 - **Access control:** supports the full-access and the read-only token of Evok, and HTTPS.
 - **Diagnostics:** communication status, WebSocket status, Evok version and a diagnostics download without host, token and serial numbers.
@@ -72,7 +73,19 @@ Go to **Settings > Devices & services**. A Neuron or Patron with its default hos
 | Token | Only needed if a token is set in Evok |
 | Use HTTPS / Verify certificate | For access through an HTTPS reverse proxy |
 
-The connection can be changed later with **Reconfigure**. The options contain the WebSocket switch and the polling interval (30 seconds by default).
+The connection can be changed later with **Reconfigure**.
+
+### Options
+
+| Option | Default | Description |
+|---|---|---|
+| Use WebSocket push | On | Live updates, polling stays active as fallback |
+| Polling interval | 30 s | Time between full polls |
+| Device structure | Sections | One device per section or one device per port, see [Devices](#devices) |
+| Digital outputs with PWM | Switch | Switch with a separate PWM duty cycle, or one dimmable light |
+
+- **Changing the device structure** moves the entities to new devices. Entity IDs and history are kept. The areas of the old devices and automations that use these devices have to be set again.
+- **Changing the type of the digital outputs** removes their entities and creates new ones with other entity IDs (`switch.` or `light.`). Automations and dashboards have to be adjusted, and the history does not carry over.
 
 ## Entities
 
@@ -83,7 +96,7 @@ Which entities are created depends on the hardware.
 | Evok device | Entity | Description |
 |---|---|---|
 | `ro` | Switch | Relay |
-| `do` | Switch | Digital output |
+| `do` | Switch or light | Digital output, a dimmable light if selected in the options |
 | `di` | Binary sensor | Digital input |
 | `led` | Light | User LED, on/off only |
 | `temp` | Sensor | 1-Wire temperature |
@@ -102,11 +115,15 @@ Enable these in the entity settings of the device if you need them.
 | `ao` | Number | Analog output, unit and range depend on the mode |
 | `di` | Sensor | Pulse counter |
 | `di` | Button | Reset the pulse counter |
-| `do` | Number | PWM duty cycle, 0-100 % |
+| `di` | Number | Debounce time in ms |
+| `do` | Number | PWM duty cycle, 0-100 % (not for lights) |
 | `do` | Number | PWM frequency |
 
 ### Good to know
 
+- **Debounce time:** a digital input only changes after its signal has been stable for this time. 0 turns the debounce off.
+- **Dimmable lights:** if a lamp flickers, raise the PWM frequency of the output. Outputs without PWM and relays stay switches.
+- **After a power loss** the controller loads the settings stored in its non-volatile memory. The integration does not store changes of the debounce time or PWM there.
 - **Analog mode:** check the wiring before you change the mode. Evok sets an analog output to 0 when its mode changes.
 - **Resistance mode of `ao`:** the value is a measurement and cannot be set.
 - **PWM duty cycle:** a value above 0 replaces the switch state of the output. Using the switch ends the PWM.
@@ -115,7 +132,8 @@ Enable these in the entity settings of the device if you need them.
 ## Devices
 
 - **Controller:** main device with model, serial number and Evok version, e.g. "Unipi M203 SN87". 1-Wire sensors belong to it.
-- **Sections:** the built-in I/O groups are child devices of the controller.
+- **Sections (default):** the built-in I/O groups are child devices of the controller.
+- **Ports (option):** every relay, input and output is a child device with all its entities, e.g. a digital input with its counter and debounce time. User LEDs and the communication status of the sections then belong to the controller.
 - **Extension modules:** separate devices connected through the controller. Every unit on a serial bus (Modbus RTU) counts as an extension.
 
 ## IP address changes

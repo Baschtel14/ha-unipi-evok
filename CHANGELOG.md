@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0
+
+### Added
+- Debounce time of the digital inputs in milliseconds, disabled by default.
+- Option for the device structure: one device per section (as before) or one device per port with all its entities. Entity IDs and history are kept.
+- Option to use digital outputs with PWM as dimmable lights instead of switches with a separate PWM entity. A change creates new entities with other entity IDs.
+
 ## 1.4.2
 
 ### Changed

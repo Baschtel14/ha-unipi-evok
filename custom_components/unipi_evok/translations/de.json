@@ -72,12 +72,30 @@
         "title": "Optionen",
         "data": {
           "use_websocket": "WebSocket-Push verwenden",
-          "scan_interval": "Abfrageintervall"
+          "scan_interval": "Abfrageintervall",
+          "device_structure": "Gerätestruktur",
+          "output_type": "Digitale Ausgänge mit PWM"
         },
         "data_description": {
           "use_websocket": "Erfordert `enabled: true` für den WebSocket in der Evok-Konfiguration. Polling bleibt als Fallback aktiv.",
-          "scan_interval": "Sekunden zwischen vollständigen REST-Abfragen."
+          "scan_interval": "Sekunden zwischen vollständigen REST-Abfragen.",
+          "device_structure": "Sektionen: ein Gerät pro eingebauter Sektion. Ports: ein Gerät pro Relais, Eingang und Ausgang mit allen zugehörigen Entitäten. Nach einer Änderung werden die Entitäten neuen Geräten zugeordnet. Entitäts-IDs und Verlauf bleiben erhalten, aber die Bereiche der alten Geräte und Automationen, die diese Geräte verwenden, müssen neu eingestellt werden.",
+          "output_type": "Schalter: getrennte Entitäten für Ein/Aus und den PWM-Tastgrad. Licht: ein dimmbares Licht. Achtung: Bei einer Änderung werden die Entitäten der Ausgänge entfernt und mit anderen Entitäts-IDs (switch. oder light.) neu erstellt. Automationen und Dashboards müssen angepasst werden, der Verlauf wird nicht übernommen."
         }
+      }
+    }
+  },
+  "selector": {
+    "device_structure": {
+      "options": {
+        "sections": "Sektionen",
+        "ports": "Ports"
+      }
+    },
+    "output_type": {
+      "options": {
+        "switch": "Schalter mit getrennter PWM-Entität",
+        "light": "Dimmbares Licht"
       }
     }
   },
@@ -101,6 +119,9 @@
       },
       "websocket": {
         "name": "WebSocket"
+      },
+      "section_communication": {
+        "name": "Sektion {number} Kommunikation"
       }
     },
     "sensor": {
@@ -122,6 +143,9 @@
       },
       "pwm_freq": {
         "name": "{circuit} PWM-Frequenz"
+      },
+      "debounce": {
+        "name": "{circuit} Entprellzeit"
       }
     },
     "select": {

@@ -7,6 +7,13 @@ DOMAIN = "unipi_evok"
 CONF_TOKEN = "token"
 CONF_USE_WEBSOCKET = "use_websocket"
 CONF_SCAN_INTERVAL = "scan_interval"
+CONF_DEVICE_STRUCTURE = "device_structure"
+CONF_OUTPUT_TYPE = "output_type"
+
+STRUCTURE_SECTIONS = "sections"
+STRUCTURE_PORTS = "ports"
+OUTPUT_SWITCH = "switch"
+OUTPUT_LIGHT = "light"
 
 DEFAULT_PORT = 8080
 DEFAULT_SCAN_INTERVAL = 30

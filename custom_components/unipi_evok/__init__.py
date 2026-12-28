@@ -13,6 +13,7 @@ from .const import (
     CONF_USE_WEBSOCKET,
     DEFAULT_USE_WEBSOCKET,
     DEV_DEVICE_INFO,
+    DEV_DIGITAL_OUTPUT,
     DEV_LED,
     DEV_MODBUS_SLAVE,
     DOMAIN,
@@ -63,6 +64,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EvokConfigEntry) -> bool
     coordinator.hub_device_id = hub.id
     _remove_misplaced_children(registry, entry)
     _remove_led_switches(hass, entry)
+    _remove_replaced_outputs(hass, entry)
 
     @callback
     def _update_version() -> None:
@@ -74,6 +76,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EvokConfigEntry) -> bool
     entry.async_on_unload(coordinator.async_add_listener(_update_version))
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    _remove_empty_children(hass, entry)
 
     if entry.options.get(CONF_USE_WEBSOCKET, DEFAULT_USE_WEBSOCKET):
         entry.async_create_background_task(
@@ -162,6 +165,44 @@ def _remove_led_switches(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
         if entity.domain == Platform.SWITCH and entity.unique_id.startswith(prefix):
             registry.async_remove(entity.entity_id)
+
+
+@callback
+def _remove_replaced_outputs(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
+    """Remove the entities of the other type of the digital outputs."""
+    registry = er.async_get(hass)
+    coordinator = entry.runtime_data
+    for (dev, circuit), rec in coordinator.data.items():
+        if dev != DEV_DIGITAL_OUTPUT:
+            continue
+        unique_id = f"{entry.entry_id}_{dev}_{circuit}"
+        replaced = [(Platform.LIGHT, unique_id)]
+        if coordinator.is_dimmable_light(rec):
+            replaced = [
+                (Platform.SWITCH, unique_id),
+                (Platform.NUMBER, f"{unique_id}_pwm_duty"),
+            ]
+        for platform, old_id in replaced:
+            if entity_id := registry.async_get_entity_id(platform, DOMAIN, old_id):
+                registry.async_remove(entity_id)
+
+
+@callback
+def _remove_empty_children(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
+    """Remove the child devices of the other device structure.
+
+    The platforms have moved the entities, so they keep their IDs and settings.
+    """
+    registry = dr.async_get(hass)
+    used = {
+        entity.device_id
+        for entity in er.async_entries_for_config_entry(
+            er.async_get(hass), entry.entry_id
+        )
+    }
+    for device in dr.async_child_entries_for_config_entry(registry, entry.entry_id):
+        if device.id not in used:
+            registry.async_remove_device(device.id)
 
 
 async def _async_reload_on_update(hass: HomeAssistant, entry: EvokConfigEntry) -> None:

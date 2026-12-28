@@ -20,6 +20,9 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
     TextSelector,
     TextSelectorConfig,
     TextSelectorType,
@@ -36,6 +39,8 @@ from .api import (
     is_controller_id,
 )
 from .const import (
+    CONF_DEVICE_STRUCTURE,
+    CONF_OUTPUT_TYPE,
     CONF_SCAN_INTERVAL,
     CONF_TOKEN,
     CONF_USE_WEBSOCKET,
@@ -43,6 +48,10 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_USE_WEBSOCKET,
     DOMAIN,
+    OUTPUT_LIGHT,
+    OUTPUT_SWITCH,
+    STRUCTURE_PORTS,
+    STRUCTURE_SECTIONS,
 )
 
 TOKEN_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
@@ -240,6 +249,16 @@ class EvokConfigFlow(ConfigFlow, domain=DOMAIN):
         )
 
 
+def _select(translation_key: str, *options: str) -> SelectSelector:
+    return SelectSelector(
+        SelectSelectorConfig(
+            options=list(options),
+            mode=SelectSelectorMode.LIST,
+            translation_key=translation_key,
+        )
+    )
+
+
 class EvokOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -261,6 +280,12 @@ class EvokOptionsFlow(OptionsFlow):
                         unit_of_measurement="s",
                         mode=NumberSelectorMode.BOX,
                     )
+                ),
+                vol.Required(
+                    CONF_DEVICE_STRUCTURE, default=STRUCTURE_SECTIONS
+                ): _select(CONF_DEVICE_STRUCTURE, STRUCTURE_SECTIONS, STRUCTURE_PORTS),
+                vol.Required(CONF_OUTPUT_TYPE, default=OUTPUT_SWITCH): _select(
+                    CONF_OUTPUT_TYPE, OUTPUT_SWITCH, OUTPUT_LIGHT
                 ),
             }
         )

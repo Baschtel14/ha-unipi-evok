@@ -11,12 +11,13 @@ from homeassistant.const import (
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
     UnitOfFrequency,
+    UnitOfTime,
 )
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import Key
-from .const import DEV_ANALOG_OUTPUT, DEV_DIGITAL_OUTPUT
+from .const import DEV_ANALOG_OUTPUT, DEV_DIGITAL_INPUT, DEV_DIGITAL_OUTPUT
 from .coordinator import EvokConfigEntry, EvokCoordinator
 from .entity import EvokEntity, EvokPropertyEntity, async_add_dynamic_entities
 
@@ -36,17 +37,31 @@ async def async_setup_entry(
     async_add_dynamic_entities(
         entry, async_add_entities, frozenset({DEV_ANALOG_OUTPUT}), EvokNumber
     )
-    for factory in (
-        lambda coordinator, key: EvokPwmDuty(coordinator, key, "pwm_duty"),
+    async_add_dynamic_entities(
+        entry,
+        async_add_entities,
+        frozenset({DEV_DIGITAL_INPUT}),
+        lambda coordinator, key: EvokDebounce(coordinator, key, "debounce"),
+        lambda rec: rec.get("debounce") is not None,
+    )
+    async_add_dynamic_entities(
+        entry,
+        async_add_entities,
+        frozenset({DEV_DIGITAL_OUTPUT}),
         lambda coordinator, key: EvokPwmFrequency(coordinator, key, "pwm_freq"),
-    ):
-        async_add_dynamic_entities(
-            entry,
-            async_add_entities,
-            frozenset({DEV_DIGITAL_OUTPUT}),
-            factory,
-            lambda rec: rec.get("pwm_freq") is not None,
-        )
+        lambda rec: rec.get("pwm_freq") is not None,
+    )
+    async_add_dynamic_entities(
+        entry,
+        async_add_entities,
+        frozenset({DEV_DIGITAL_OUTPUT}),
+        lambda coordinator, key: EvokPwmDuty(coordinator, key, "pwm_duty"),
+        # The brightness of a light is the duty cycle
+        lambda rec: (
+            rec.get("pwm_freq") is not None
+            and not entry.runtime_data.is_dimmable_light(rec)
+        ),
+    )
 
 
 class EvokNumberBase(EvokEntity, NumberEntity):
@@ -70,9 +85,15 @@ class EvokNumberBase(EvokEntity, NumberEntity):
         if self._requested is not None:
             return self._requested
         try:
-            return float((self.record or {}).get(self._param))
+            return self._from_evok(float((self.record or {}).get(self._param)))
         except (TypeError, ValueError):
             return None
+
+    def _from_evok(self, value: float) -> float:
+        return value
+
+    def _to_evok(self, value: float) -> float:
+        return value
 
     async def async_set_native_value(self, value: float) -> None:
         self._request += 1
@@ -83,7 +104,7 @@ class EvokNumberBase(EvokEntity, NumberEntity):
             if request != self._request:
                 return
             try:
-                await self._async_write(**{self._param: value})
+                await self._async_write(**{self._param: self._to_evok(value)})
             finally:
                 if request == self._request:
                     self._requested = None
@@ -117,6 +138,26 @@ class EvokNumber(EvokNumberBase):
     @property
     def native_max_value(self) -> float:
         return ((self.record or {}).get("range") or (0, 10))[1]
+
+
+class EvokDebounce(EvokPropertyEntity, EvokNumberBase):
+    """Time a digital input has to be stable, 0 turns the debounce off."""
+
+    _param = "debounce"
+    _attr_device_class = NumberDeviceClass.DURATION
+    _attr_entity_category = EntityCategory.CONFIG
+    _attr_native_unit_of_measurement = UnitOfTime.MILLISECONDS
+    _attr_native_min_value = 0
+    _attr_native_max_value = 6553.5
+    _attr_native_step = 0.1
+    _attr_mode = NumberMode.BOX
+
+    # Evok counts in steps of 100 µs, 50 is 5 ms
+    def _from_evok(self, value: float) -> float:
+        return value / 10
+
+    def _to_evok(self, value: float) -> float:
+        return round(value * 10)
 
 
 class EvokPwmDuty(EvokPropertyEntity, EvokNumberBase):

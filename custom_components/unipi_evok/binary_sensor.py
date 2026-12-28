@@ -10,13 +10,14 @@ from homeassistant.const import EntityCategory
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
+from .api import Key
 from .const import (
     CONF_USE_WEBSOCKET,
     DEFAULT_USE_WEBSOCKET,
     DEV_DIGITAL_INPUT,
     DEV_MODBUS_SLAVE,
 )
-from .coordinator import EvokConfigEntry
+from .coordinator import EvokConfigEntry, EvokCoordinator
 from .entity import (
     EvokControllerEntity,
     EvokEntity,
@@ -50,9 +51,16 @@ class EvokBinarySensor(EvokEntity, BinarySensorEntity):
 class EvokUnitStatus(EvokEntity, BinarySensorEntity):
     """Communication of Evok with a section or an extension."""
 
-    _attr_translation_key = "communication"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC
+
+    def __init__(self, coordinator: EvokCoordinator, key: Key) -> None:
+        self._attr_translation_key = "communication"
+        if coordinator.port_devices and coordinator.is_section(key[1]):
+            # It belongs to the controller, together with the other sections
+            self._attr_translation_key = "section_communication"
+            self._attr_translation_placeholders = {"number": key[1]}
+        super().__init__(coordinator, key)
 
     @property
     def is_on(self) -> bool | None:
