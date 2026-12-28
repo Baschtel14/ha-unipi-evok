@@ -1,0 +1,72 @@
+# Changelog
+
+## 1.4.2
+
+### Changed
+- After a longer outage, the WebSocket reconnects within about 30 seconds instead of up to 5 minutes.
+
+### Added
+- This changelog.
+
+## 1.4.1
+
+### Changed
+- README rewritten in English, with a feature overview and a trademark disclaimer.
+
+## 1.4.0
+
+### Added
+- The controller is also found by the DHCP data of Home Assistant after its IP address has changed.
+- New controllers are discovered automatically through DHCP.
+
+### Changed
+- The unique ID of the controller never contains the IP address anymore.
+
+## 1.3.0
+
+### Breaking changes
+- User LEDs are lights (`light.`) instead of switches (`switch.`). Update your automations and dashboards.
+
+### Changed
+- The controller is named after its model and serial number. Existing entity IDs do not change.
+- Analog inputs and outputs are disabled by default. Existing entities stay enabled.
+
+### Fixed
+- Number inputs no longer jump back when the value is changed quickly.
+
+## 1.2.0
+
+### Added
+- User LEDs.
+- Pulse counters of the digital inputs, with a reset button.
+- Mode selection for analog inputs and outputs.
+- PWM duty cycle and frequency of the digital outputs.
+- The controller is found by mDNS after its IP address has changed.
+
+### Changed
+- The controller is identified by its model and serial number.
+
+## 1.1.2
+
+### Fixed
+- Icon.
+
+## 1.1.1
+
+### Added
+- Icon.
+
+## 1.1.0
+
+### Added
+- Model, serial number and Evok version of the controller.
+- Detection of extension modules as separate devices.
+
+## 1.0.1
+
+### Changed
+- The built-in sections are child devices of the controller.
+
+## 1.0.0
+
+- Initial release.

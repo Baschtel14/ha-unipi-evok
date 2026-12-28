@@ -42,6 +42,8 @@ from .const import (
 _LOGGER = logging.getLogger(__name__)
 
 MDNS_TIMEOUT_MS = 3000
+# Without the WebSocket short input pulses are missed, so do not wait long
+WEBSOCKET_MAX_BACKOFF = 30
 
 type EvokConfigEntry = ConfigEntry[EvokCoordinator]
 
@@ -246,7 +248,7 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
             finally:
                 self._set_websocket_connected(False)
             await asyncio.sleep(backoff)
-            backoff = min(backoff * 2, 300)
+            backoff = min(backoff * 2, WEBSOCKET_MAX_BACKOFF)
 
     @callback
     def _handle_ws_message(self, raw: str) -> None:
