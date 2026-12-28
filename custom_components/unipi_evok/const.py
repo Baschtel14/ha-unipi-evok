@@ -8,14 +8,15 @@ CONF_TOKEN = "token"
 CONF_USE_WEBSOCKET = "use_websocket"
 CONF_SCAN_INTERVAL = "scan_interval"
 CONF_DEVICE_STRUCTURE = "device_structure"
+# Up to version 1.6 for all digital outputs, replaced by CONF_DIMMABLE_OUTPUTS
 CONF_OUTPUT_TYPE = "output_type"
+CONF_DIMMABLE_OUTPUTS = "dimmable_outputs"
 CONF_BUTTONS = "buttons"
 CONF_HOLD_TIME = "hold_time"
 CONF_HOLD_REPEAT = "hold_repeat"
 
 STRUCTURE_SECTIONS = "sections"
 STRUCTURE_PORTS = "ports"
-OUTPUT_SWITCH = "switch"
 OUTPUT_LIGHT = "light"
 
 DEFAULT_PORT = 8080

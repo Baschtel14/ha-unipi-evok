@@ -67,6 +67,11 @@ async def _error_message(resp: aiohttp.ClientResponse) -> str:
         return f"HTTP {resp.status}"
 
 
+def has_pwm(rec: dict[str, Any]) -> bool:
+    """Return if a digital output supports PWM."""
+    return "PWM" in (rec.get("modes") or ())
+
+
 def controller_info(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
     """Return the device_info record of the controller itself.
 

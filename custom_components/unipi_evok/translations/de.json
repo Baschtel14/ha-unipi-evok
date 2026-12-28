@@ -74,7 +74,7 @@
           "use_websocket": "WebSocket-Push verwenden",
           "scan_interval": "Abfrageintervall",
           "device_structure": "Gerätestruktur",
-          "output_type": "Digitale Ausgänge mit PWM",
+          "dimmable_outputs": "Digitale Ausgänge als dimmbares Licht",
           "buttons": "Digitale Eingänge als Taster",
           "hold_time": "Halten ab",
           "hold_repeat": "Halten wiederholen alle"
@@ -83,7 +83,7 @@
           "use_websocket": "Erfordert `enabled: true` für den WebSocket in der Evok-Konfiguration. Polling bleibt als Fallback aktiv.",
           "scan_interval": "Sekunden zwischen vollständigen REST-Abfragen.",
           "device_structure": "Sektionen: ein Gerät pro eingebauter Sektion. Ports: ein Gerät pro Relais, Eingang und Ausgang mit allen zugehörigen Entitäten. Nach einer Änderung werden die Entitäten neuen Geräten zugeordnet. Entitäts-IDs und Verlauf bleiben erhalten, aber die Bereiche der alten Geräte und Automationen, die diese Geräte verwenden, müssen neu eingestellt werden.",
-          "output_type": "Schalter: getrennte Entitäten für Ein/Aus und den PWM-Tastgrad. Licht: ein dimmbares Licht. Achtung: Bei einer Änderung werden die Entitäten der Ausgänge entfernt und mit anderen Entitäts-IDs (switch. oder light.) neu erstellt. Automationen und Dashboards müssen angepasst werden, der Verlauf wird nicht übernommen.",
+          "dimmable_outputs": "Wähle die Ausgänge aus, die ein dimmbares Licht sein sollen statt eines Schalters mit getrenntem PWM-Tastgrad. Nur Ausgänge mit PWM sind auswählbar. Achtung: Bei einer Änderung werden die Entitäten des Ausgangs entfernt und mit anderen Entitäts-IDs (switch. oder light.) neu erstellt. Automationen und Dashboards müssen angepasst werden, der Verlauf wird nicht übernommen.",
           "buttons": "Wähle die Eingänge aus, an denen ein Taster angeschlossen ist. Sie senden das Event unipi_evok.keypress (init, press, hold, hold_released) und benötigen den WebSocket. Achtung: Bei einer Änderung wird der Binärsensor des Eingangs entfernt und eine Event-Entität mit anderer Entitäts-ID neu erstellt, oder umgekehrt. Automationen und Dashboards müssen angepasst werden, der Verlauf wird nicht übernommen.",
           "hold_time": "Ab dieser Dauer gilt der Taster als gehalten, kürzer ist ein normaler Tastendruck.",
           "hold_repeat": "Das Event hold wird bis zum Loslassen wiederholt, höchstens 60 Sekunden lang. Bei 0 wird es nur einmal gesendet."
@@ -99,12 +99,6 @@
       "options": {
         "sections": "Sektionen",
         "ports": "Ports"
-      }
-    },
-    "output_type": {
-      "options": {
-        "switch": "Schalter mit getrennter PWM-Entität",
-        "light": "Dimmbares Licht"
       }
     }
   },

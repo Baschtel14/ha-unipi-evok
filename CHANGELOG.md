@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.0
+
+### Changed
+- The digital outputs used as dimmable lights are selected one by one in the options instead of all together. If all outputs were lights before, they stay lights and are preselected.
+
 ## 1.6.0
 
 ### Added

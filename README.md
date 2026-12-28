@@ -83,13 +83,13 @@ The connection can be changed later with **Reconfigure**.
 | Use WebSocket push | On | Live updates, polling stays active as fallback |
 | Polling interval | 30 s | Time between full polls |
 | Device structure | Sections | One device per section or one device per port, see [Devices](#devices) |
-| Digital outputs with PWM | Switch | Switch with a separate PWM duty cycle, or one dimmable light |
+| Digital outputs used as dimmable lights | None | Outputs with PWM that are one light instead of a switch with a separate PWM duty cycle |
 | Digital inputs used as buttons | None | Inputs with a push button, see [Buttons](#buttons) |
 | Hold after | 500 ms | A longer press is a hold, a shorter one a normal press |
 | Repeat hold every | 250 ms | Interval of the repeated `hold` event, 0 sends it only once |
 
 - **Changing the device structure** moves the entities to new devices. Entity IDs and history are kept. The areas of the old devices and automations that use these devices have to be set again.
-- **Changing the type of the digital outputs** removes their entities and creates new ones with other entity IDs (`switch.` or `light.`). Automations and dashboards have to be adjusted, and the history does not carry over.
+- **Changing the dimmable lights** removes the entities of the output and creates new ones with other entity IDs (`switch.` or `light.`). Automations and dashboards have to be adjusted, and the history does not carry over.
 - **Changing the buttons** removes the binary sensor of the input and creates an event entity, or the other way round (`binary_sensor.` or `event.`). Automations and dashboards have to be adjusted, and the history does not carry over.
 
 ## Entities

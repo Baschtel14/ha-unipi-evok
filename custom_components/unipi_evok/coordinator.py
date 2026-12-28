@@ -28,6 +28,7 @@ from .api import (
     Key,
     controller_id,
     controller_info,
+    has_pwm,
     is_controller_id,
     parse_records,
     record_key,
@@ -35,12 +36,11 @@ from .api import (
 from .const import (
     CONF_BUTTONS,
     CONF_DEVICE_STRUCTURE,
-    CONF_OUTPUT_TYPE,
+    CONF_DIMMABLE_OUTPUTS,
     CONF_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
     DEV_MODBUS_SLAVE,
     DOMAIN,
-    OUTPUT_LIGHT,
     STRUCTURE_PORTS,
 )
 
@@ -97,10 +97,8 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
 
     def is_dimmable_light(self, rec: dict[str, Any]) -> bool:
         """Return if a digital output is a light, it needs PWM for the brightness."""
-        return (
-            self.config_entry.options.get(CONF_OUTPUT_TYPE) == OUTPUT_LIGHT
-            and "PWM" in (rec.get("modes") or ())
-        )
+        outputs = self.config_entry.options.get(CONF_DIMMABLE_OUTPUTS, ())
+        return str(rec["circuit"]) in outputs and has_pwm(rec)
 
     def is_button(self, rec: dict[str, Any]) -> bool:
         """Return if a digital input is used as a button."""

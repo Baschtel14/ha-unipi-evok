@@ -74,7 +74,7 @@
           "use_websocket": "Use WebSocket push",
           "scan_interval": "Polling interval",
           "device_structure": "Device structure",
-          "output_type": "Digital outputs with PWM",
+          "dimmable_outputs": "Digital outputs used as dimmable lights",
           "buttons": "Digital inputs used as buttons",
           "hold_time": "Hold after",
           "hold_repeat": "Repeat hold every"
@@ -83,7 +83,7 @@
           "use_websocket": "Requires `enabled: true` for the WebSocket in the Evok config. Polling stays active as fallback.",
           "scan_interval": "Seconds between full REST polls.",
           "device_structure": "Sections: one device per built-in section. Ports: one device per relay, input and output with all its entities. After a change, the entities are assigned to new devices. Entity IDs and history are kept, but the areas of the old devices and automations that use these devices have to be set again.",
-          "output_type": "Switch: separate entities for on/off and the PWM duty cycle. Light: one dimmable light. Attention: a change removes the entities of the outputs and creates new ones with other entity IDs (switch. or light.). Automations and dashboards have to be adjusted, the history does not carry over.",
+          "dimmable_outputs": "Select the outputs that are one dimmable light instead of a switch with a separate PWM duty cycle. Only outputs with PWM can be selected. Attention: a change removes the entities of the output and creates new ones with other entity IDs (switch. or light.). Automations and dashboards have to be adjusted, the history does not carry over.",
           "buttons": "Select the inputs with a push button. They send the event unipi_evok.keypress (init, press, hold, hold_released) and need the WebSocket. Attention: a change removes the binary sensor of the input and creates an event entity with another entity ID, or the other way round. Automations and dashboards have to be adjusted, the history does not carry over.",
           "hold_time": "A button pressed for at least this time is held, a shorter press is a normal press.",
           "hold_repeat": "The event hold is repeated until the button is released, for up to 60 seconds. 0 sends it only once."
@@ -99,12 +99,6 @@
       "options": {
         "sections": "Sections",
         "ports": "Ports"
-      }
-    },
-    "output_type": {
-      "options": {
-        "switch": "Switch with separate PWM entity",
-        "light": "Dimmable light"
       }
     }
   },

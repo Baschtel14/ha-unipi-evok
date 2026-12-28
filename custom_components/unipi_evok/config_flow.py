@@ -37,11 +37,13 @@ from .api import (
     EvokError,
     controller_id,
     controller_name,
+    has_pwm,
     is_controller_id,
 )
 from .const import (
     CONF_BUTTONS,
     CONF_DEVICE_STRUCTURE,
+    CONF_DIMMABLE_OUTPUTS,
     CONF_HOLD_REPEAT,
     CONF_HOLD_TIME,
     CONF_OUTPUT_TYPE,
@@ -54,9 +56,8 @@ from .const import (
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_USE_WEBSOCKET,
     DEV_DIGITAL_INPUT,
+    DEV_DIGITAL_OUTPUT,
     DOMAIN,
-    OUTPUT_LIGHT,
-    OUTPUT_SWITCH,
     STRUCTURE_PORTS,
     STRUCTURE_SECTIONS,
 )
@@ -288,6 +289,9 @@ class EvokOptionsFlow(OptionsFlow):
             for key in (CONF_SCAN_INTERVAL, CONF_HOLD_TIME, CONF_HOLD_REPEAT):
                 user_input[key] = int(user_input[key])
             if user_input[CONF_USE_WEBSOCKET] or not user_input[CONF_BUTTONS]:
+                # Not migrated yet if there was no connection since the update
+                if output_type := self.config_entry.options.get(CONF_OUTPUT_TYPE):
+                    user_input[CONF_OUTPUT_TYPE] = output_type
                 return self.async_create_entry(data=user_input)
             errors[CONF_BUTTONS] = "websocket_required"
         schema = vol.Schema(
@@ -308,15 +312,11 @@ class EvokOptionsFlow(OptionsFlow):
                 vol.Required(
                     CONF_DEVICE_STRUCTURE, default=STRUCTURE_SECTIONS
                 ): _select(CONF_DEVICE_STRUCTURE, STRUCTURE_SECTIONS, STRUCTURE_PORTS),
-                vol.Required(CONF_OUTPUT_TYPE, default=OUTPUT_SWITCH): _select(
-                    CONF_OUTPUT_TYPE, OUTPUT_SWITCH, OUTPUT_LIGHT
-                ),
-                vol.Optional(CONF_BUTTONS, default=list): SelectSelector(
-                    SelectSelectorConfig(
-                        options=self._digital_inputs(),
-                        multiple=True,
-                        mode=SelectSelectorMode.DROPDOWN,
-                    )
+                vol.Optional(
+                    CONF_DIMMABLE_OUTPUTS, default=list
+                ): self._select_circuits(DEV_DIGITAL_OUTPUT, CONF_DIMMABLE_OUTPUTS),
+                vol.Optional(CONF_BUTTONS, default=list): self._select_circuits(
+                    DEV_DIGITAL_INPUT, CONF_BUTTONS
                 ),
                 vol.Required(CONF_HOLD_TIME, default=DEFAULT_HOLD_TIME): _milliseconds(
                     200, 5000
@@ -335,19 +335,25 @@ class EvokOptionsFlow(OptionsFlow):
         )
 
     @callback
-    def _digital_inputs(self) -> list[SelectOptionDict]:
-        """Return the digital inputs, without a connection only the selected ones."""
+    def _select_circuits(self, dev: str, option: str) -> SelectSelector:
+        """Select inputs or outputs, without a connection only the selected ones."""
         entry = self.config_entry
         names = {
-            circuit: f"{LABELS[DEV_DIGITAL_INPUT]} {circuit.replace('_', '.')}"
-            for circuit in entry.options.get(CONF_BUTTONS, ())
+            circuit: f"{LABELS[dev]} {circuit.replace('_', '.')}"
+            for circuit in entry.options.get(option, ())
         }
         if entry.state is ConfigEntryState.LOADED:
             coordinator = entry.runtime_data
-            for key in coordinator.data:
-                if key[0] == DEV_DIGITAL_INPUT:
+            for key, rec in coordinator.data.items():
+                if key[0] == dev and (dev != DEV_DIGITAL_OUTPUT or has_pwm(rec)):
                     names[key[1]] = circuit_name(coordinator, key)
-        return [
-            SelectOptionDict(value=circuit, label=names[circuit])
-            for circuit in sorted(names)
-        ]
+        return SelectSelector(
+            SelectSelectorConfig(
+                options=[
+                    SelectOptionDict(value=circuit, label=names[circuit])
+                    for circuit in sorted(names)
+                ],
+                multiple=True,
+                mode=SelectSelectorMode.DROPDOWN,
+            )
+        )

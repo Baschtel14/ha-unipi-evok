@@ -13,8 +13,16 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import EvokClient, controller_id, controller_name, is_controller_id
+from .api import (
+    EvokClient,
+    controller_id,
+    controller_name,
+    has_pwm,
+    is_controller_id,
+)
 from .const import (
+    CONF_DIMMABLE_OUTPUTS,
+    CONF_OUTPUT_TYPE,
     CONF_TOKEN,
     CONF_USE_WEBSOCKET,
     DEFAULT_USE_WEBSOCKET,
@@ -24,6 +32,7 @@ from .const import (
     DEV_LED,
     DEV_MODBUS_SLAVE,
     DOMAIN,
+    OUTPUT_LIGHT,
 )
 from .coordinator import EvokConfigEntry, EvokCoordinator
 from .entity import device_model
@@ -72,6 +81,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EvokConfigEntry) -> bool
     coordinator.hub_device_id = hub.id
     _remove_misplaced_children(registry, entry)
     _remove_led_switches(hass, entry)
+    _migrate_output_type(hass, entry)
     _remove_replaced_entities(hass, entry)
 
     @callback
@@ -173,6 +183,32 @@ def _remove_led_switches(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
     for entity in er.async_entries_for_config_entry(registry, entry.entry_id):
         if entity.domain == Platform.SWITCH and entity.unique_id.startswith(prefix):
             registry.async_remove(entity.entity_id)
+
+
+@callback
+def _migrate_output_type(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
+    """Replace the former option for all digital outputs by the selection."""
+    if CONF_OUTPUT_TYPE not in entry.options:
+        return
+    options = dict(entry.options)
+    if options.pop(CONF_OUTPUT_TYPE) == OUTPUT_LIGHT:
+        outputs = set(options.get(CONF_DIMMABLE_OUTPUTS, ()))
+        outputs.update(
+            circuit
+            for (dev, circuit), rec in entry.runtime_data.data.items()
+            if dev == DEV_DIGITAL_OUTPUT and has_pwm(rec)
+        )
+        # Lights of an extension that is missing at the moment
+        prefix = f"{entry.entry_id}_{DEV_DIGITAL_OUTPUT}_"
+        outputs.update(
+            entity.unique_id.removeprefix(prefix)
+            for entity in er.async_entries_for_config_entry(
+                er.async_get(hass), entry.entry_id
+            )
+            if entity.domain == Platform.LIGHT and entity.unique_id.startswith(prefix)
+        )
+        options[CONF_DIMMABLE_OUTPUTS] = sorted(outputs)
+    hass.config_entries.async_update_entry(entry, options=options)
 
 
 @callback
