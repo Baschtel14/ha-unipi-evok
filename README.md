@@ -2,6 +2,10 @@
 
 Custom Integration für Unipi Neuron/Patron/Axon über die Evok-3.x-API. Einrichtung komplett per UI.
 
+> [!NOTE]
+> This is an unofficial community project and is not affiliated with or endorsed by Unipi.
+> This Project is mainly developed by AI. Use at your own risk.
+
 ## Installation
 Benötigt Home Assistant 2026.9 oder neuer.
 
@@ -49,3 +53,7 @@ Der Controller wird über Modell und Seriennummer erkannt (z. B. `m203-sn87`), n
 - Host als Name (`M203-sn87.local` oder ein DNS-Name): Der Name wird bei jeder Verbindung neu aufgelöst.
 
 mDNS funktioniert nur im selben Netzwerksegment. Liegen Home Assistant und Controller in verschiedenen Subnetzen/VLANs, den DNS-Namen des Controllers als Host eintragen oder am Router einen mDNS-Reflector aktivieren.
+
+## License
+
+[MIT](LICENSE) © 2026 Baschtel14
