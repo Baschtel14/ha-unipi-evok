@@ -30,6 +30,10 @@ Evok 3 supports Neuron, Patron, Gate and Unipi 1.1 controllers and Unipi extensi
 
 ## Installation
 
+### Marketplace
+
+[![Open your Home Assistant instance and open a repository in the Marketplace.](https://my.home-assistant.io/badges/marketplace_repository.svg)](https://my.home-assistant.io/redirect/marketplace_repository/?owner=Baschtel14&repository=ha-unipi-evok&category=Integration)
+
 ### HACS
 
 1. In HACS, open the menu and select **Custom repositories**.
