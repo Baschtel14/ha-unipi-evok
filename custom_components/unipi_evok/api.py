@@ -108,6 +108,11 @@ def controller_id(records: Iterable[dict[str, Any]]) -> str | None:
     return f"{model}-sn{serial}".lower()
 
 
+def is_controller_id(value: str | None) -> bool:
+    """Return if a value is an ID made of model and serial number."""
+    return re.fullmatch(r"[\w-]+-sn\d+", value or "") is not None
+
+
 class EvokClient:
     """Talk to an Evok 3.x instance."""
 

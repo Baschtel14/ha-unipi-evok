@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Unipi (Evok) verbinden",
@@ -12,7 +13,21 @@
           "verify_ssl": "Zertifikat prüfen"
         },
         "data_description": {
-          "host": "IP-Adresse oder Hostname des Unipi-Controllers. Mit einem Hostnamen, z. B. `M203-sn87.local`, übersteht die Verbindung einen Wechsel der IP-Adresse.",
+          "host": "IP-Adresse oder Hostname des Unipi-Controllers. Ändert sich die IP-Adresse, findet Home Assistant den Controller wieder.",
+          "port": "Evok-API-Port (Standard 8080).",
+          "token": "Nur nötig, wenn in Evok `token` oder `read_token` gesetzt ist. Mit read_token kann nicht geschaltet werden."
+        }
+      },
+      "dhcp_confirm": {
+        "title": "{name} einrichten",
+        "description": "{name} wurde unter {host} gefunden. Soll der Controller hinzugefügt werden?",
+        "data": {
+          "port": "Port",
+          "token": "Token",
+          "ssl": "HTTPS verwenden",
+          "verify_ssl": "Zertifikat prüfen"
+        },
+        "data_description": {
           "port": "Evok-API-Port (Standard 8080).",
           "token": "Nur nötig, wenn in Evok `token` oder `read_token` gesetzt ist. Mit read_token kann nicht geschaltet werden."
         }
@@ -34,7 +49,7 @@
           "verify_ssl": "Zertifikat prüfen"
         },
         "data_description": {
-          "host": "IP-Adresse oder Hostname des Unipi-Controllers. Mit einem Hostnamen, z. B. `M203-sn87.local`, übersteht die Verbindung einen Wechsel der IP-Adresse."
+          "host": "IP-Adresse oder Hostname des Unipi-Controllers. Ändert sich die IP-Adresse, findet Home Assistant den Controller wieder."
         }
       }
     },
@@ -46,6 +61,7 @@
     },
     "abort": {
       "already_configured": "Dieser Controller ist bereits eingerichtet.",
+      "cannot_connect": "Verbindung zu Evok fehlgeschlagen.",
       "reauth_successful": "Erneute Anmeldung erfolgreich.",
       "reconfigure_successful": "Neukonfiguration erfolgreich."
     }

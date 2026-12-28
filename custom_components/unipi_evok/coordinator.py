@@ -7,13 +7,12 @@ from copy import copy
 from datetime import timedelta
 import json
 import logging
-import re
 from typing import Any
 
 import aiohttp
 from zeroconf import AddressResolverIPv4, IPVersion
 
-from homeassistant.components import zeroconf
+from homeassistant.components import dhcp, zeroconf
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
@@ -29,6 +28,7 @@ from .api import (
     Key,
     controller_id,
     controller_info,
+    is_controller_id,
     parse_records,
     record_key,
 )
@@ -78,8 +78,8 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
     @property
     def _expected_id(self) -> str | None:
         """Return the ID of the configured controller, None if it has no serial number."""
-        unique_id = self.config_entry.unique_id or ""
-        return unique_id if re.fullmatch(r"[\w-]+-sn\d+", unique_id) else None
+        unique_id = self.config_entry.unique_id
+        return unique_id if is_controller_id(unique_id) else None
 
     def is_section(self, unit: str) -> bool:
         """Return if a unit is a built-in section of the controller.
@@ -106,34 +106,52 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
         return records
 
     async def _async_find_new_address(self) -> list[dict[str, Any]] | None:
-        """Look up the controller by mDNS and store its new IP address.
+        """Look up the controller by mDNS, then DHCP, and store its new IP address.
 
         A configured host name is not replaced, it is resolved on every connection.
         """
         old = self.client.host
         if not self._expected_id or not is_ip_address(old):
             return None
-        resolver = AddressResolverIPv4(f"{self._expected_id}.local.")
-        aiozc = await zeroconf.async_get_async_instance(self.hass)
-        if not await resolver.async_request(aiozc.zeroconf, MDNS_TIMEOUT_MS):
-            return None
-        for address in resolver.ip_addresses_by_version(IPVersion.V4Only):
-            new = str(address)
-            if new == old:
-                continue
-            # Writes go to the known client until the controller is identified
-            client = copy(self.client)
-            client.host = new
-            try:
-                records = await client.async_get_all()
-            except EvokError as err:
-                _LOGGER.debug("%s found by mDNS does not work: %s", new, err)
-            else:
-                if controller_id(records) == self._expected_id:
-                    self.client = client
+        for lookup in (self._async_mdns_addresses, self._async_dhcp_addresses):
+            for new in await lookup():
+                if new == old:
+                    continue
+                if (records := await self._async_try_address(new)) is not None:
                     self._store_address(old, new)
                     return records
         return None
+
+    async def _async_mdns_addresses(self) -> list[str]:
+        """Return the addresses of the controller found by mDNS."""
+        resolver = AddressResolverIPv4(f"{self._expected_id}.local.")
+        aiozc = await zeroconf.async_get_async_instance(self.hass)
+        if not await resolver.async_request(aiozc.zeroconf, MDNS_TIMEOUT_MS):
+            return []
+        return [str(ip) for ip in resolver.ip_addresses_by_version(IPVersion.V4Only)]
+
+    async def _async_dhcp_addresses(self) -> list[str]:
+        """Return the addresses of the controller in the DHCP data of Home Assistant."""
+        return [
+            info.ip
+            for info in dhcp.async_discovered_service_info(self.hass)
+            if info.hostname.partition(".")[0] == self._expected_id
+        ]
+
+    async def _async_try_address(self, host: str) -> list[dict[str, Any]] | None:
+        """Use an address if the controller with the expected ID answers there."""
+        # Writes go to the known client until the controller is identified
+        client = copy(self.client)
+        client.host = host
+        try:
+            records = await client.async_get_all()
+        except EvokError as err:
+            _LOGGER.debug("%s does not work as new address: %s", host, err)
+            return None
+        if controller_id(records) != self._expected_id:
+            return None
+        self.client = client
+        return records
 
     @callback
     def _store_address(self, old: str, new: str) -> None:

@@ -13,6 +13,8 @@ Benötigt Home Assistant 2026.9 oder neuer.
 2. Home Assistant neu starten.
 3. Einstellungen > Geräte & Dienste > Integration hinzufügen > "Unipi Neuron (Evok)".
 
+Controller mit dem Standard-Hostnamen (z. B. `M203-sn87`) und Evok auf Port 8080 werden über DHCP auch automatisch gefunden und unter "Entdeckt" angeboten.
+
 ## Evok vorbereiten
 - Evok 3.1 lauscht standardmäßig nur auf 127.0.0.1. In der Evok-Konfiguration eine erreichbare Adresse setzen.
 - Optional `token` (Vollzugriff) oder `read_token` (nur lesen) setzen; der Token wird in der UI eingetragen.
@@ -49,10 +51,10 @@ Der Controller heißt nach Modell und Seriennummer, z. B. "Unipi M203 SN87". Neu
 
 ## Wechsel der IP-Adresse
 Der Controller wird über Modell und Seriennummer erkannt (z. B. `m203-sn87`), nicht über die Adresse.
-- Host als IP-Adresse: Ist der Controller dort nicht mehr erreichbar, sucht die Integration ihn per mDNS unter `<modell>-sn<seriennummer>.local` und übernimmt die neue Adresse. Das setzt eine frühere erfolgreiche Verbindung voraus.
-- Host als Name (`M203-sn87.local` oder ein DNS-Name): Der Name wird bei jeder Verbindung neu aufgelöst.
+- Host als IP-Adresse: Ist der Controller dort nicht mehr erreichbar, sucht die Integration ihn zuerst per mDNS unter `<modell>-sn<seriennummer>.local` und danach in den DHCP-Daten von Home Assistant unter dem Hostnamen `<modell>-sn<seriennummer>`. Die neue Adresse wird nur übernommen, wenn dort der Controller mit derselben Seriennummer antwortet. Das setzt eine frühere erfolgreiche Verbindung voraus.
+- Host als Name (DNS-Name oder `M203-sn87.local`): Der Name wird bei jeder Verbindung neu aufgelöst und nicht ersetzt. `.local` funktioniert nur, wenn das Image des Controllers mDNS unterstützt.
 
-mDNS funktioniert nur im selben Netzwerksegment. Liegen Home Assistant und Controller in verschiedenen Subnetzen/VLANs, den DNS-Namen des Controllers als Host eintragen oder am Router einen mDNS-Reflector aktivieren.
+mDNS funktioniert nur im selben Netzwerksegment. Aus anderen Subnetzen/VLANs kennt Home Assistant die DHCP-Daten nur, wenn eine Router-Integration (Geräte-Tracker mit IP, MAC und Hostname) sie liefert. Der Hostname des Controllers darf dafür nicht geändert sein. Was Home Assistant kennt, zeigt Einstellungen > System > Netzwerk > DHCP-Browser.
 
 ## License
 

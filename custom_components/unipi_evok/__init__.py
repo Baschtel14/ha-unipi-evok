@@ -7,11 +7,12 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import EvokClient, controller_id, controller_name
+from .api import EvokClient, controller_id, controller_name, is_controller_id
 from .const import (
     CONF_TOKEN,
     CONF_USE_WEBSOCKET,
     DEFAULT_USE_WEBSOCKET,
+    DEV_DEVICE_INFO,
     DEV_LED,
     DEV_MODBUS_SLAVE,
     DOMAIN,
@@ -31,6 +32,7 @@ PLATFORMS = [
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: EvokConfigEntry) -> bool:
+    _identify_by_registry(hass, entry)
     session = async_get_clientsession(
         hass, verify_ssl=entry.data.get(CONF_VERIFY_SSL, True)
     )
@@ -83,6 +85,43 @@ async def async_setup_entry(hass: HomeAssistant, entry: EvokConfigEntry) -> bool
 
 
 @callback
+def _identify_by_registry(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
+    """Replace the former unique ID host:port without a connection.
+
+    The address can have changed before the first start with a version that uses
+    the serial number, the controller is then only found by its ID.
+    """
+    if is_controller_id(entry.unique_id):
+        return
+    registry = dr.async_get(hass)
+    for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+        if (DOMAIN, entry.entry_id) not in device.identifiers or not device.model:
+            continue
+        info = {
+            "dev": DEV_DEVICE_INFO,
+            "model": device.model.split()[-1],
+            "sn": device.serial_number,
+        }
+        _set_unique_id(hass, entry, controller_id([info]))
+
+
+@callback
+def _set_unique_id(
+    hass: HomeAssistant, entry: EvokConfigEntry, unique_id: str | None
+) -> None:
+    """Set the ID of the controller, never replace it by nothing."""
+    if entry.unique_id == unique_id:
+        return
+    if unique_id is None and is_controller_id(entry.unique_id):
+        return
+    if unique_id and hass.config_entries.async_entry_for_domain_unique_id(
+        DOMAIN, unique_id
+    ):
+        return
+    hass.config_entries.async_update_entry(entry, unique_id=unique_id)
+
+
+@callback
 def _identify_by_serial_number(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
     """Replace the former unique ID host:port and title, the address can change."""
     records = entry.runtime_data.data.values()
@@ -91,12 +130,7 @@ def _identify_by_serial_number(hass: HomeAssistant, entry: EvokConfigEntry) -> N
         hass.config_entries.async_update_entry(
             entry, title=controller_name(records, host)
         )
-    unique_id = controller_id(records)
-    if unique_id is None or entry.unique_id == unique_id:
-        return
-    if hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, unique_id):
-        return
-    hass.config_entries.async_update_entry(entry, unique_id=unique_id)
+    _set_unique_id(hass, entry, controller_id(records))
 
 
 @callback

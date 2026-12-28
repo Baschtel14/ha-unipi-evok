@@ -1,5 +1,6 @@
 {
   "config": {
+    "flow_title": "{name}",
     "step": {
       "user": {
         "title": "Connect Unipi (Evok)",
@@ -12,7 +13,21 @@
           "verify_ssl": "Verify certificate"
         },
         "data_description": {
-          "host": "IP address or hostname of the Unipi controller. With a hostname, e.g. `M203-sn87.local`, the connection survives a change of the IP address.",
+          "host": "IP address or hostname of the Unipi controller. Home Assistant finds the controller again if its IP address changes.",
+          "port": "Evok API port (default 8080).",
+          "token": "Only needed if `token` or `read_token` is set in Evok. A read_token allows no switching."
+        }
+      },
+      "dhcp_confirm": {
+        "title": "Set up {name}",
+        "description": "{name} was found at {host}. Do you want to add it?",
+        "data": {
+          "port": "Port",
+          "token": "Token",
+          "ssl": "Use HTTPS",
+          "verify_ssl": "Verify certificate"
+        },
+        "data_description": {
           "port": "Evok API port (default 8080).",
           "token": "Only needed if `token` or `read_token` is set in Evok. A read_token allows no switching."
         }
@@ -34,7 +49,7 @@
           "verify_ssl": "Verify certificate"
         },
         "data_description": {
-          "host": "IP address or hostname of the Unipi controller. With a hostname, e.g. `M203-sn87.local`, the connection survives a change of the IP address."
+          "host": "IP address or hostname of the Unipi controller. Home Assistant finds the controller again if its IP address changes."
         }
       }
     },
@@ -46,6 +61,7 @@
     },
     "abort": {
       "already_configured": "This controller is already configured.",
+      "cannot_connect": "Cannot connect to Evok.",
       "reauth_successful": "Re-authentication successful.",
       "reconfigure_successful": "Reconfiguration successful."
     }
