@@ -1,4 +1,4 @@
-"""Analog inputs and 1-Wire temperature sensors."""
+"""Analog inputs, input counters and 1-Wire temperature sensors."""
 
 from __future__ import annotations
 
@@ -16,15 +16,21 @@ from homeassistant.const import (
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DEV_ANALOG_INPUT, DEV_TEMPERATURE
+from .const import DEV_ANALOG_INPUT, DEV_DIGITAL_INPUT, DEV_TEMPERATURE
 from .coordinator import EvokConfigEntry
-from .entity import EvokControllerEntity, EvokEntity, async_add_dynamic_entities
+from .entity import (
+    EvokControllerEntity,
+    EvokEntity,
+    EvokPropertyEntity,
+    async_add_dynamic_entities,
+)
 
 PARALLEL_UPDATES = 0
 
 UNIT_MAP = {
     "V": (SensorDeviceClass.VOLTAGE, UnitOfElectricPotential.VOLT),
     "mA": (SensorDeviceClass.CURRENT, UnitOfElectricCurrent.MILLIAMPERE),
+    "Ohm": (None, "Ω"),
 }
 
 
@@ -37,15 +43,18 @@ async def async_setup_entry(
         frozenset({DEV_ANALOG_INPUT, DEV_TEMPERATURE}),
         EvokSensor,
     )
+    async_add_dynamic_entities(
+        entry,
+        async_add_entities,
+        frozenset({DEV_DIGITAL_INPUT}),
+        lambda coordinator, key: EvokCounter(coordinator, key, "counter"),
+        lambda rec: rec.get("counter") is not None,
+    )
     async_add_entities([EvokVersionSensor(entry.runtime_data, "evok_version")])
 
 
 class EvokSensor(EvokEntity, SensorEntity):
     _attr_state_class = SensorStateClass.MEASUREMENT
-
-    @property
-    def _label(self) -> str:  # type: ignore[override]
-        return "Temperature" if self._key[0] == DEV_TEMPERATURE else "Analog input"
 
     @property
     def device_class(self) -> SensorDeviceClass | None:
@@ -71,6 +80,18 @@ class EvokSensor(EvokEntity, SensorEntity):
             return None if value is None else round(float(value), 3)
         except (TypeError, ValueError):
             return None
+
+
+class EvokCounter(EvokPropertyEntity, SensorEntity):
+    """Counter of the pulses of a digital input."""
+
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+
+    @property
+    def native_value(self) -> int | None:
+        rec = self.record or {}
+        # Evok reports a disabled counter as 0
+        return None if rec.get("counter_mode") == "Disabled" else rec.get("counter")
 
 
 class EvokVersionSensor(EvokControllerEntity, SensorEntity):

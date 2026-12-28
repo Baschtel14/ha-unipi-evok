@@ -1,0 +1,35 @@
+{
+  "entity": {
+    "button": {
+      "counter_reset": {
+        "default": "mdi:counter"
+      }
+    },
+    "number": {
+      "pwm_duty": {
+        "default": "mdi:square-wave"
+      },
+      "pwm_freq": {
+        "default": "mdi:sine-wave"
+      }
+    },
+    "select": {
+      "analog_mode": {
+        "default": "mdi:tune-variant"
+      }
+    },
+    "sensor": {
+      "counter": {
+        "default": "mdi:counter"
+      }
+    },
+    "switch": {
+      "led": {
+        "default": "mdi:led-off",
+        "state": {
+          "on": "mdi:led-on"
+        }
+      }
+    }
+  }
+}

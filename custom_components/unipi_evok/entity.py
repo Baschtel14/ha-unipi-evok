@@ -13,8 +13,29 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import EvokAuthError, EvokError, Key
-from .const import DEV_DEVICE_INFO, DEV_MODBUS_SLAVE, DEV_TEMPERATURE, DOMAIN
+from .const import (
+    DEV_ANALOG_INPUT,
+    DEV_ANALOG_OUTPUT,
+    DEV_DEVICE_INFO,
+    DEV_DIGITAL_INPUT,
+    DEV_DIGITAL_OUTPUT,
+    DEV_LED,
+    DEV_MODBUS_SLAVE,
+    DEV_RELAY,
+    DEV_TEMPERATURE,
+    DOMAIN,
+)
 from .coordinator import EvokConfigEntry, EvokCoordinator
+
+LABELS = {
+    DEV_ANALOG_INPUT: "Analog input",
+    DEV_ANALOG_OUTPUT: "Analog output",
+    DEV_DIGITAL_INPUT: "Digital input",
+    DEV_DIGITAL_OUTPUT: "Digital output",
+    DEV_LED: "User LED",
+    DEV_RELAY: "Relay",
+    DEV_TEMPERATURE: "Temperature",
+}
 
 
 def to_bool(value: Any) -> bool:
@@ -84,8 +105,6 @@ class EvokEntity(CoordinatorEntity[EvokCoordinator]):
     """Entity for one (dev, circuit) pair."""
 
     _attr_has_entity_name = True
-    # None takes the name from the translations
-    _label: str | None = "Circuit"
 
     def __init__(self, coordinator: EvokCoordinator, key: Key) -> None:
         super().__init__(coordinator)
@@ -93,10 +112,14 @@ class EvokEntity(CoordinatorEntity[EvokCoordinator]):
         dev, circuit = key
         entry_id = coordinator.config_entry.entry_id
         self._attr_unique_id = f"{entry_id}_{dev}_{circuit}"
-        if self._label is not None:
-            alias = (self.record or {}).get("alias")
-            self._attr_name = alias or f"{self._label} {circuit.replace('_', '.')}"
         self._attr_device_info = device_info(coordinator, key)
+        # Without a label the name comes from the translations
+        if (label := LABELS.get(dev)) is not None:
+            alias = (self.record or {}).get("alias")
+            self._set_name(alias or f"{label} {circuit.replace('_', '.')}")
+
+    def _set_name(self, circuit_name: str) -> None:
+        self._attr_name = circuit_name
 
     @property
     def record(self) -> dict[str, Any] | None:
@@ -107,11 +130,12 @@ class EvokEntity(CoordinatorEntity[EvokCoordinator]):
         rec = self.record
         return super().available and rec is not None and not rec.get("lost", False)
 
-    async def _async_write(self, value: Any) -> None:
+    async def _async_write(self, **params: Any) -> None:
+        """Set parameters of the circuit, e.g. value=1."""
         rec = self.record or {}
         dev = str(rec.get("dev", self._key[0]))
         try:
-            await self.coordinator.client.async_set(dev, self._key[1], value)
+            state = await self.coordinator.client.async_set(dev, self._key[1], params)
         except EvokAuthError as err:
             raise HomeAssistantError(
                 translation_domain=DOMAIN, translation_key="write_denied"
@@ -123,8 +147,31 @@ class EvokEntity(CoordinatorEntity[EvokCoordinator]):
                 translation_placeholders={"error": str(err)},
             ) from err
         self.coordinator.async_merge(
-            [{"dev": dev, "circuit": self._key[1], "value": value}]
+            [{**state, **params, "dev": dev, "circuit": self._key[1]}]
         )
+
+
+class EvokPropertyEntity(EvokEntity):
+    """A further property of a circuit, e.g. the counter of an input.
+
+    Not everyone needs them, so they are disabled by default.
+    """
+
+    _attr_entity_registry_enabled_default = False
+
+    def __init__(self, coordinator: EvokCoordinator, key: Key, prop: str) -> None:
+        self._attr_translation_key = prop
+        super().__init__(coordinator, key)
+        self._attr_unique_id = f"{self._attr_unique_id}_{prop}"
+
+    def _set_name(self, circuit_name: str) -> None:
+        self._attr_translation_placeholders = {"circuit": circuit_name}
+
+    async def _async_write(self, **params: Any) -> None:
+        await super()._async_write(**params)
+        # The setting can change other values and circuits, too, e.g. the unit or
+        # the PWM frequency of the other outputs of the group
+        await self.coordinator.async_request_refresh()
 
 
 @callback
@@ -133,6 +180,7 @@ def async_add_dynamic_entities(
     async_add_entities: AddEntitiesCallback,
     devs: frozenset[str],
     factory: Callable[[EvokCoordinator, Key], Entity],
+    supported: Callable[[dict[str, Any]], bool] = lambda rec: True,
 ) -> None:
     """Add entities now and whenever new circuits show up."""
     coordinator = entry.runtime_data
@@ -141,8 +189,8 @@ def async_add_dynamic_entities(
     @callback
     def _add() -> None:
         new = []
-        for key in coordinator.data or {}:
-            if key[0] in devs and key not in known:
+        for key, rec in (coordinator.data or {}).items():
+            if key[0] in devs and key not in known and supported(rec):
                 known.add(key)
                 new.append(factory(coordinator, key))
         if new:

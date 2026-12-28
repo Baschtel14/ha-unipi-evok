@@ -20,7 +20,13 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
-from .api import EvokAuthError, EvokClient, EvokConnectionError, EvokError
+from .api import (
+    EvokAuthError,
+    EvokClient,
+    EvokConnectionError,
+    EvokError,
+    controller_id,
+)
 from .const import (
     CONF_SCAN_INTERVAL,
     CONF_TOKEN,
@@ -46,8 +52,10 @@ CONNECTION_SCHEMA = vol.Schema(
 )
 
 
-async def _async_validate(hass, data: Mapping[str, Any]) -> str | None:
-    """Return an error key or None if the connection works."""
+async def _async_validate(
+    hass, data: Mapping[str, Any]
+) -> tuple[str | None, str | None]:
+    """Return an error key or None if the connection works, and the controller ID."""
     session = async_get_clientsession(hass, verify_ssl=data.get(CONF_VERIFY_SSL, True))
     client = EvokClient(
         session,
@@ -59,12 +67,17 @@ async def _async_validate(hass, data: Mapping[str, Any]) -> str | None:
     try:
         records = await client.async_get_all()
     except EvokAuthError:
-        return "invalid_auth"
+        return "invalid_auth", None
     except EvokConnectionError:
-        return "cannot_connect"
+        return "cannot_connect", None
     except EvokError:
-        return "unknown"
-    return None if records else "no_devices"
+        return "unknown", None
+    return None if records else "no_devices", controller_id(records)
+
+
+def _address_id(data: Mapping[str, Any]) -> str:
+    """Return the unique ID of a controller without a serial number."""
+    return f"{data[CONF_HOST].lower()}:{data[CONF_PORT]}"
 
 
 class EvokConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -81,13 +94,16 @@ class EvokConfigFlow(ConfigFlow, domain=DOMAIN):
         errors: dict[str, str] = {}
         if user_input is not None:
             user_input[CONF_PORT] = int(user_input[CONF_PORT])
-            await self.async_set_unique_id(
-                f"{user_input[CONF_HOST].lower()}:{user_input[CONF_PORT]}"
+            self._async_abort_entries_match(
+                {CONF_HOST: user_input[CONF_HOST], CONF_PORT: user_input[CONF_PORT]}
             )
-            self._abort_if_unique_id_configured()
-            if error := await _async_validate(self.hass, user_input):
+            error, unique_id = await _async_validate(self.hass, user_input)
+            if error:
                 errors["base"] = error
             else:
+                await self.async_set_unique_id(unique_id or _address_id(user_input))
+                # The same controller with a new address
+                self._abort_if_unique_id_configured(updates=user_input)
                 return self.async_create_entry(
                     title=f"Unipi ({user_input[CONF_HOST]})", data=user_input
                 )
@@ -107,7 +123,8 @@ class EvokConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reauth_entry()
         if user_input is not None:
             data = {**entry.data, CONF_TOKEN: user_input.get(CONF_TOKEN)}
-            if error := await _async_validate(self.hass, data):
+            error, _ = await _async_validate(self.hass, data)
+            if error:
                 errors["base"] = error
             else:
                 return self.async_update_reload_and_abort(
@@ -126,10 +143,14 @@ class EvokConfigFlow(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         if user_input is not None:
             user_input[CONF_PORT] = int(user_input[CONF_PORT])
-            if error := await _async_validate(self.hass, user_input):
+            error, unique_id = await _async_validate(self.hass, user_input)
+            if error:
                 errors["base"] = error
             else:
-                unique_id = f"{user_input[CONF_HOST].lower()}:{user_input[CONF_PORT]}"
+                unique_id = unique_id or _address_id(user_input)
+                other = await self.async_set_unique_id(unique_id)
+                if other and other.entry_id != entry.entry_id:
+                    return self.async_abort(reason="already_configured")
                 return self.async_update_reload_and_abort(
                     entry,
                     unique_id=unique_id,

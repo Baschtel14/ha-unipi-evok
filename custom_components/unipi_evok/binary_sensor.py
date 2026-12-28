@@ -41,8 +41,6 @@ async def async_setup_entry(
 
 
 class EvokBinarySensor(EvokEntity, BinarySensorEntity):
-    _label = "Digital input"
-
     @property
     def is_on(self) -> bool | None:
         rec = self.record
@@ -52,7 +50,6 @@ class EvokBinarySensor(EvokEntity, BinarySensorEntity):
 class EvokUnitStatus(EvokEntity, BinarySensorEntity):
     """Communication of Evok with a section or an extension."""
 
-    _label = None
     _attr_translation_key = "communication"
     _attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
     _attr_entity_category = EntityCategory.DIAGNOSTIC

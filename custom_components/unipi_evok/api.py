@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+from collections.abc import Iterable
 import logging
 import re
 from typing import Any
 
 import aiohttp
 
-from .const import DEV_ALIASES
+from .const import DEV_ALIASES, DEV_DEVICE_INFO, DEV_MODBUS_SLAVE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -57,6 +58,45 @@ def parse_records(payload: Any) -> list[dict[str, Any]]:
     return []
 
 
+async def _error_message(resp: aiohttp.ClientResponse) -> str:
+    """Return the reason Evok gives for a refused request."""
+    try:
+        errors = (await resp.json(content_type=None))["errors"]
+        return ", ".join(str(error) for error in errors.values())
+    except (ValueError, KeyError, TypeError, AttributeError):
+        return f"HTTP {resp.status}"
+
+
+def controller_info(records: Iterable[dict[str, Any]]) -> dict[str, Any]:
+    """Return the device_info record of the controller itself.
+
+    Evok also has a device_info record per extension, its circuit is the name
+    of the Modbus unit.
+    """
+    records = list(records)
+    units = {rec.get("circuit") for rec in records if rec.get("dev") == DEV_MODBUS_SLAVE}
+    for rec in records:
+        if rec.get("dev") == DEV_DEVICE_INFO and rec.get("circuit") not in units:
+            return rec
+    return {}
+
+
+def controller_id(records: Iterable[dict[str, Any]]) -> str | None:
+    """Return the host name Unipi OS gives the controller, e.g. m203-sn87.
+
+    It has the model and the serial number, so it identifies the controller.
+    """
+    info = controller_info(records)
+    model, serial = info.get("model"), info.get("sn")
+    if not serial or not model or model == "unknown":
+        return None
+    serial = str(serial)
+    # New serial numbers have 10 digits, Evok drops a leading zero
+    if len(serial) == 9:
+        serial = f"0{serial}"
+    return f"{model}-sn{serial}".lower()
+
+
 class EvokClient:
     """Talk to an Evok 3.x instance."""
 
@@ -100,9 +140,11 @@ class EvokClient:
                             raise EvokAuthError(f"HTTP {resp.status}")
                         if resp.status == 404:
                             continue
+                        if resp.status in (400, 409, 503):
+                            raise EvokError(await _error_message(resp))
                         resp.raise_for_status()
                         data = await resp.json(content_type=None)
-            except EvokAuthError:
+            except EvokError:
                 raise
             except ValueError:
                 continue
@@ -134,6 +176,10 @@ class EvokClient:
         match = re.fullmatch(r"v?(\d[\w.+~-]{0,40})", text)
         return match[1] if match else None
 
-    async def async_set(self, dev: str, circuit: str, value: Any) -> None:
-        """Set a value on a device."""
-        await self._request("POST", f"{dev}/{circuit}", {"value": value})
+    async def async_set(
+        self, dev: str, circuit: str, params: dict[str, Any]
+    ) -> dict[str, Any]:
+        """Set parameters of a circuit, return its new state if Evok tells it."""
+        data = await self._request("POST", f"{dev}/{circuit}", params)
+        result = data.get("result") if isinstance(data, dict) else None
+        return result if isinstance(result, dict) else {}

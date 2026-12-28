@@ -3,35 +3,45 @@
 from __future__ import annotations
 
 import asyncio
+from copy import copy
 from datetime import timedelta
 import json
 import logging
+import re
 from typing import Any
 
 import aiohttp
+from zeroconf import AddressResolverIPv4, IPVersion
 
+from homeassistant.components import zeroconf
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryAuthFailed
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
+from homeassistant.util.network import is_ip_address
 
 from .api import (
     EvokAuthError,
     EvokClient,
+    EvokConnectionError,
     EvokError,
     Key,
+    controller_id,
+    controller_info,
     parse_records,
     record_key,
 )
 from .const import (
     CONF_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
-    DEV_DEVICE_INFO,
     DEV_MODBUS_SLAVE,
     DOMAIN,
 )
 
 _LOGGER = logging.getLogger(__name__)
+
+MDNS_TIMEOUT_MS = 3000
 
 type EvokConfigEntry = ConfigEntry[EvokCoordinator]
 
@@ -61,16 +71,14 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
 
     @property
     def controller_info(self) -> dict[str, Any]:
-        """Return the device_info record of the controller itself.
+        """Return the device_info record of the controller itself."""
+        return controller_info((self.data or {}).values())
 
-        Evok also has a device_info record per extension, its circuit is the name
-        of the Modbus unit.
-        """
-        data = self.data or {}
-        for (dev, circuit), rec in data.items():
-            if dev == DEV_DEVICE_INFO and (DEV_MODBUS_SLAVE, circuit) not in data:
-                return rec
-        return {}
+    @property
+    def _expected_id(self) -> str | None:
+        """Return the ID of the configured controller, None if it has no serial number."""
+        unique_id = self.config_entry.unique_id or ""
+        return unique_id if re.fullmatch(r"[\w-]+-sn\d+", unique_id) else None
 
     def is_section(self, unit: str) -> bool:
         """Return if a unit is a built-in section of the controller.
@@ -81,9 +89,63 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
         slave = (self.data or {}).get((DEV_MODBUS_SLAVE, unit), {})
         return unit.isdecimal() and slave.get("modbus_type") != "RTU"
 
-    async def _async_update_data(self) -> dict[Key, dict[str, Any]]:
+    async def _async_get_records(self) -> list[dict[str, Any]]:
+        """Read all records, look for the controller if its IP address has changed."""
         try:
             records = await self.client.async_get_all()
+            found = controller_id(records)
+            if self._expected_id and found and found != self._expected_id:
+                raise EvokConnectionError(
+                    f"{self.client.host} is {found} instead of {self._expected_id}"
+                )
+        except EvokError:
+            if (moved := await self._async_find_new_address()) is None:
+                raise
+            return moved
+        return records
+
+    async def _async_find_new_address(self) -> list[dict[str, Any]] | None:
+        """Look up the controller by mDNS and store its new IP address.
+
+        A configured host name is not replaced, it is resolved on every connection.
+        """
+        old = self.client.host
+        if not self._expected_id or not is_ip_address(old):
+            return None
+        resolver = AddressResolverIPv4(f"{self._expected_id}.local.")
+        aiozc = await zeroconf.async_get_async_instance(self.hass)
+        if not await resolver.async_request(aiozc.zeroconf, MDNS_TIMEOUT_MS):
+            return None
+        for address in resolver.ip_addresses_by_version(IPVersion.V4Only):
+            new = str(address)
+            if new == old:
+                continue
+            # Writes go to the known client until the controller is identified
+            client = copy(self.client)
+            client.host = new
+            try:
+                records = await client.async_get_all()
+            except EvokError as err:
+                _LOGGER.debug("%s found by mDNS does not work: %s", new, err)
+            else:
+                if controller_id(records) == self._expected_id:
+                    self.client = client
+                    self._store_address(old, new)
+                    return records
+        return None
+
+    @callback
+    def _store_address(self, old: str, new: str) -> None:
+        _LOGGER.info("%s has moved from %s to %s", self._expected_id, old, new)
+        entry = self.config_entry
+        title = entry.title.replace(f"({old})", f"({new})")
+        self.hass.config_entries.async_update_entry(
+            entry, title=title, data={**entry.data, CONF_HOST: new}
+        )
+
+    async def _async_update_data(self) -> dict[Key, dict[str, Any]]:
+        try:
+            records = await self._async_get_records()
         except EvokAuthError as err:
             raise ConfigEntryAuthFailed from err
         except EvokError as err:

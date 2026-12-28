@@ -12,7 +12,7 @@
           "verify_ssl": "Verify certificate"
         },
         "data_description": {
-          "host": "IP address or hostname of the Unipi controller.",
+          "host": "IP address or hostname of the Unipi controller. With a hostname, e.g. `M203-sn87.local`, the connection survives a change of the IP address.",
           "port": "Evok API port (default 8080).",
           "token": "Only needed if `token` or `read_token` is set in Evok. A read_token allows no switching."
         }
@@ -32,6 +32,9 @@
           "token": "Token",
           "ssl": "Use HTTPS",
           "verify_ssl": "Verify certificate"
+        },
+        "data_description": {
+          "host": "IP address or hostname of the Unipi controller. With a hostname, e.g. `M203-sn87.local`, the connection survives a change of the IP address."
         }
       }
     },
@@ -87,6 +90,40 @@
     "sensor": {
       "evok_version": {
         "name": "Evok version"
+      },
+      "counter": {
+        "name": "{circuit} counter"
+      }
+    },
+    "button": {
+      "counter_reset": {
+        "name": "{circuit} reset counter"
+      }
+    },
+    "number": {
+      "pwm_duty": {
+        "name": "{circuit} PWM duty cycle"
+      },
+      "pwm_freq": {
+        "name": "{circuit} PWM frequency"
+      }
+    },
+    "select": {
+      "analog_mode": {
+        "name": "{circuit} mode",
+        "state": {
+          "voltage": "Voltage",
+          "current": "Current",
+          "resistance": "Resistance",
+          "disabled": "Disabled",
+          "voltage2v": "Voltage 2 V",
+          "voltage2v5": "Voltage 2.5 V",
+          "voltage10v": "Voltage 10 V",
+          "resistance2w": "Resistance, 2-wire",
+          "resistance3w": "Resistance, 3-wire",
+          "resistancelow": "Resistance, low range",
+          "resistancehigh": "Resistance, high range"
+        }
       }
     }
   }

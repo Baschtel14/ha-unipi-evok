@@ -7,7 +7,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import EvokClient
+from .api import EvokClient, controller_id
 from .const import (
     CONF_TOKEN,
     CONF_USE_WEBSOCKET,
@@ -18,7 +18,14 @@ from .const import (
 from .coordinator import EvokConfigEntry, EvokCoordinator
 from .entity import device_model
 
-PLATFORMS = [Platform.BINARY_SENSOR, Platform.NUMBER, Platform.SENSOR, Platform.SWITCH]
+PLATFORMS = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.NUMBER,
+    Platform.SELECT,
+    Platform.SENSOR,
+    Platform.SWITCH,
+]
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: EvokConfigEntry) -> bool:
@@ -35,6 +42,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: EvokConfigEntry) -> bool
     coordinator = EvokCoordinator(hass, entry, client)
     await coordinator.async_config_entry_first_refresh()
     entry.runtime_data = coordinator
+    _identify_by_serial_number(hass, entry)
 
     registry = dr.async_get(hass)
     info = coordinator.controller_info
@@ -69,6 +77,17 @@ async def async_setup_entry(hass: HomeAssistant, entry: EvokConfigEntry) -> bool
 
     entry.async_on_unload(entry.add_update_listener(_async_reload_on_update))
     return True
+
+
+@callback
+def _identify_by_serial_number(hass: HomeAssistant, entry: EvokConfigEntry) -> None:
+    """Replace the former unique ID host:port, the address can change."""
+    unique_id = controller_id(entry.runtime_data.data.values())
+    if unique_id is None or entry.unique_id == unique_id:
+        return
+    if hass.config_entries.async_entry_for_domain_unique_id(DOMAIN, unique_id):
+        return
+    hass.config_entries.async_update_entry(entry, unique_id=unique_id)
 
 
 @callback
