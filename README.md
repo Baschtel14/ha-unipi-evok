@@ -1,56 +1,137 @@
-# Unipi Neuron (Evok) für Home Assistant
+# Unipi Neuron (Evok) for Home Assistant
 
-Custom Integration für Unipi Neuron/Patron/Axon über die Evok-3.x-API. Einrichtung komplett per UI.
+Custom integration that connects Unipi controllers to Home Assistant through the local [Evok](https://github.com/UniPiTechnology/evok) 3.x API. It is set up entirely in the UI and needs no cloud.
+
+> [!IMPORTANT]
+> This is an unofficial community project. It is not affiliated with, endorsed by or supported by Unipi Technology s.r.o. See [Trademarks and disclaimer](#trademarks-and-disclaimer).
 
 > [!NOTE]
-> This is an unofficial community project and is not affiliated with or endorsed by Unipi.
-> This Project is mainly developed by AI. Use at your own risk.
+> This project is mainly developed by AI. Use it at your own risk.
+
+## Features
+
+- **Inputs and outputs:** relays, digital inputs and outputs, analog inputs and outputs, user LEDs and 1-Wire temperature sensors.
+- **Advanced I/O functions:** pulse counters with reset, PWM duty cycle and frequency, and the mode of analog channels (e.g. voltage or current).
+- **Live updates:** push over WebSocket, with regular polling as a fallback.
+- **Automatic discovery:** controllers are found through the DHCP data of Home Assistant.
+- **Handles IP address changes:** the controller is identified by model and serial number and found again by mDNS or DHCP.
+- **Clear device structure:** the controller, its built-in sections and its extension modules are separate devices.
+- **Extension modules:** new modules and I/Os are added without a restart.
+- **Access control:** supports the full-access and the read-only token of Evok, and HTTPS.
+- **Diagnostics:** communication status, WebSocket status, Evok version and a diagnostics download without host, token and serial numbers.
+- **Languages:** English and German.
+
+## Requirements
+
+- Home Assistant 2026.9 or newer
+- A Unipi controller running Evok 3.x that Home Assistant can reach over the network
+
+Evok 3 supports Neuron, Patron, Gate and Unipi 1.1 controllers and Unipi extension modules. This integration is developed for a Neuron M203; other models have not been tested but should be coverd.
 
 ## Installation
-Benötigt Home Assistant 2026.9 oder neuer.
 
-1. Ordner `custom_components/unipi_evok` nach `/config/custom_components/` kopieren (oder als HACS-Custom-Repository einbinden).
-2. Home Assistant neu starten.
-3. Einstellungen > Geräte & Dienste > Integration hinzufügen > "Unipi Neuron (Evok)".
+### HACS
 
-Controller mit dem Standard-Hostnamen (z. B. `M203-sn87`) und Evok auf Port 8080 werden über DHCP auch automatisch gefunden und unter "Entdeckt" angeboten.
+1. In HACS, open the menu and select **Custom repositories**.
+2. Add `https://github.com/Baschtel14/ha-unipi-evok` with the type **Integration**.
+3. Download the integration and restart Home Assistant.
 
-## Evok vorbereiten
-- Evok 3.1 lauscht standardmäßig nur auf 127.0.0.1. In der Evok-Konfiguration eine erreichbare Adresse setzen.
-- Optional `token` (Vollzugriff) oder `read_token` (nur lesen) setzen; der Token wird in der UI eingetragen.
-- Für Push-Updates den WebSocket in der Evok-Konfiguration mit `enabled: true` aktivieren. Ohne WebSocket gilt das Polling-Intervall (Optionen).
+### Manual
 
-## Entitäten
-- `ro`/`relay`, `do` -> Schalter
-- `led` (User-LEDs) -> Lampe (nur an/aus)
-- `di`/`input` -> Binärsensor
-- `temp` (1-Wire) -> Temperatursensor
-- `modbus_slave` -> Diagnose "Kommunikation" je Sektion bzw. Erweiterung
-- Controller -> Diagnose "Evok-Version" und "WebSocket"
+1. Copy `custom_components/unipi_evok` to `/config/custom_components/`.
+2. Restart Home Assistant.
 
-Standardmäßig deaktiviert, bei Bedarf in der Entitätsliste des Geräts aktivieren:
-- `ai` -> Sensor (V/mA)
-- `ao` -> Number, Einheit und Bereich je nach Modus (0-10 V, 0-20 mA). Im Modus Widerstand ist der Wert eine Messung und nicht setzbar.
-- `di` -> Sensor "Zähler" und Button "Zähler zurücksetzen"
-- `ai`, `ao` -> Auswahl "Modus" (z. B. Spannung/Strom). Vor dem Umschalten die Verdrahtung prüfen. Evok setzt den Ausgang beim Wechsel auf 0.
-- `do` -> Number "PWM-Tastgrad" (0-100 %) und "PWM-Frequenz". Die Frequenz gilt für alle Ausgänge der Gruppe; bei hohen Frequenzen ist die Schrittweite größer, weil die Hardware nicht jeden Wert erzeugen kann. Ein Tastgrad über 0 ersetzt den Schaltzustand, Schalten beendet die PWM.
+## Prepare Evok
 
-Neue Circuits (z. B. Erweiterungsmodule) werden zur Laufzeit automatisch ergänzt.
+Evok 3.1 only listens on `127.0.0.1` by default. Change these settings in `/etc/evok/config.yaml` on the controller, then restart Evok:
 
-## Entitäts-IDs
-Der Controller heißt nach Modell und Seriennummer, z. B. "Unipi M203 SN87". Neue Entitäts-IDs beginnen damit (`switch.unipi_m203_sn87_...`) und hängen nicht von der IP-Adresse ab. Vor 1.3.0 angelegte Entitäten behalten ihre ID, damit Automationen und Dashboards weiter funktionieren.
+```yaml
+apis:
+  port: 8080
+  address: ""  # listen on all interfaces
+  token: "<a long random string>"  # optional, recommended
+  websocket:
+    enabled: true  # push updates
+```
 
-## Geräte
-- Controller: Hauptgerät mit Modell, Seriennummer und Evok-Version. 1-Wire-Temperatursensoren hängen direkt daran.
-- Eingebaute Sektionen (z. B. `1_01`) sind Child Devices des Controllers.
-- Erweiterungsmodule (z. B. `xS51_01`) sind eigene Geräte, die über den Controller verbunden sind. Alles am seriellen Bus (RTU) gilt als Erweiterung.
+- Without `token`, anyone who can reach the port can switch the outputs.
+- With `read_token`, Home Assistant can read values but not change anything. Evok requires `token` to be set as well.
 
-## Wechsel der IP-Adresse
-Der Controller wird über Modell und Seriennummer erkannt (z. B. `m203-sn87`), nicht über die Adresse.
-- Host als IP-Adresse: Ist der Controller dort nicht mehr erreichbar, sucht die Integration ihn zuerst per mDNS unter `<modell>-sn<seriennummer>.local` und danach in den DHCP-Daten von Home Assistant unter dem Hostnamen `<modell>-sn<seriennummer>`. Die neue Adresse wird nur übernommen, wenn dort der Controller mit derselben Seriennummer antwortet. Das setzt eine frühere erfolgreiche Verbindung voraus.
-- Host als Name (DNS-Name oder `M203-sn87.local`): Der Name wird bei jeder Verbindung neu aufgelöst und nicht ersetzt. `.local` funktioniert nur, wenn das Image des Controllers mDNS unterstützt.
+## Setup
 
-mDNS funktioniert nur im selben Netzwerksegment. Aus anderen Subnetzen/VLANs kennt Home Assistant die DHCP-Daten nur, wenn eine Router-Integration (Geräte-Tracker mit IP, MAC und Hostname) sie liefert. Der Hostname des Controllers darf dafür nicht geändert sein. Was Home Assistant kennt, zeigt Einstellungen > System > Netzwerk > DHCP-Browser.
+Go to **Settings > Devices & services**. A Neuron or Patron with its default hostname (e.g. `M203-sn87`) and Evok on port 8080 can appear under **Discovered**. Otherwise select **Add integration > Unipi Neuron (Evok)** and enter the connection:
+
+| Setting | Description |
+|---|---|
+| Host | IP address or hostname of the controller |
+| Port | Port of the Evok API, 8080 by default |
+| Token | Only needed if a token is set in Evok |
+| Use HTTPS / Verify certificate | For access through an HTTPS reverse proxy |
+
+The connection can be changed later with **Reconfigure**. The options contain the WebSocket switch and the polling interval (30 seconds by default).
+
+## Entities
+
+Which entities are created depends on the hardware.
+
+### Enabled by default
+
+| Evok device | Entity | Description |
+|---|---|---|
+| `ro` | Switch | Relay |
+| `do` | Switch | Digital output |
+| `di` | Binary sensor | Digital input |
+| `led` | Light | User LED, on/off only |
+| `temp` | Sensor | 1-Wire temperature |
+| `modbus_slave` | Binary sensor (diagnostic) | Communication with a section or an extension |
+| Controller | Sensor (diagnostic) | Evok version |
+| Controller | Binary sensor (diagnostic) | WebSocket connection |
+
+### Disabled by default
+
+Enable these in the entity settings of the device if you need them.
+
+| Evok device | Entity | Description |
+|---|---|---|
+| `ai` | Sensor | Analog input, unit depends on the mode |
+| `ai`, `ao` | Select | Mode of the analog channel, e.g. voltage or current |
+| `ao` | Number | Analog output, unit and range depend on the mode |
+| `di` | Sensor | Pulse counter |
+| `di` | Button | Reset the pulse counter |
+| `do` | Number | PWM duty cycle, 0-100 % |
+| `do` | Number | PWM frequency |
+
+### Good to know
+
+- **Analog mode:** check the wiring before you change the mode. Evok sets an analog output to 0 when its mode changes.
+- **Resistance mode of `ao`:** the value is a measurement and cannot be set.
+- **PWM duty cycle:** a value above 0 replaces the switch state of the output. Using the switch ends the PWM.
+- **PWM frequency:** it applies to all outputs of the same group. The step size grows at high frequencies because the hardware cannot produce every value.
+
+## Devices
+
+- **Controller:** main device with model, serial number and Evok version, e.g. "Unipi M203 SN87". 1-Wire sensors belong to it.
+- **Sections:** the built-in I/O groups are child devices of the controller.
+- **Extension modules:** separate devices connected through the controller. Every unit on a serial bus (Modbus RTU) counts as an extension.
+
+## IP address changes
+
+If a controller set up by IP address stops responding, the integration looks for it by its default hostname (e.g. `m203-sn87`), first by mDNS and then in the DHCP data of Home Assistant. It only uses a new address if a controller with the same model and serial number answers there.
+
+- The controller must have been connected before and must keep its default hostname.
+- mDNS usually works only within the same network segment and needs support on the controller.
+- For a controller in another subnet or VLAN, Home Assistant needs a router integration whose device trackers provide IP address, MAC address and hostname. You can check the known devices under **Settings > System > Network > DHCP browser**.
+- If you enter a hostname instead of an IP address, it is never replaced. Your DNS must then point to the current address.
+
+## Trademarks and disclaimer
+
+This is an independent, non-commercial community project. It is not affiliated with, authorized, sponsored, endorsed or supported by Unipi Technology s.r.o., the Home Assistant project or the Open Home Foundation.
+
+"Unipi", "Neuron", "Patron", "Evok" and other product names, logos and brands are the property of their respective owners. They are used only to identify the compatible hardware and software and do not imply any affiliation or endorsement. The [license](LICENSE) of this project does not grant any rights to these names, logos or brands.
+
+Please report problems with this integration in the [issue tracker](https://github.com/Baschtel14/ha-unipi-evok/issues), not to Unipi support.
+
+The software is provided without warranty. Do not use it for safety-critical functions.
 
 ## License
 
