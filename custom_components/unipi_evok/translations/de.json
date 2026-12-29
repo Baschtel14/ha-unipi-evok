@@ -75,18 +75,24 @@
           "scan_interval": "Abfrageintervall",
           "device_structure": "Gerätestruktur",
           "dimmable_outputs": "Digitale Ausgänge als dimmbares Licht",
+          "inverted_inputs": "Invertierte digitale Eingänge",
           "buttons": "Digitale Eingänge als Taster",
           "hold_time": "Halten ab",
-          "hold_repeat": "Halten wiederholen alle"
+          "hold_repeat": "Halten wiederholen alle",
+          "percent_inputs": "Analoge Eingänge in Prozent",
+          "percent_outputs": "Analoge Ausgänge in Prozent"
         },
         "data_description": {
           "use_websocket": "Erfordert `enabled: true` für den WebSocket in der Evok-Konfiguration. Polling bleibt als Fallback aktiv.",
           "scan_interval": "Sekunden zwischen vollständigen REST-Abfragen.",
           "device_structure": "Sektionen: ein Gerät pro eingebauter Sektion. Ports: ein Gerät pro Relais, Eingang und Ausgang mit allen zugehörigen Entitäten. Nach einer Änderung werden die Entitäten neuen Geräten zugeordnet. Entitäts-IDs und Verlauf bleiben erhalten, aber die Bereiche der alten Geräte und Automationen, die diese Geräte verwenden, müssen neu eingestellt werden.",
           "dimmable_outputs": "Wähle die Ausgänge aus, die ein dimmbares Licht sein sollen statt eines Schalters mit getrenntem PWM-Tastgrad. Nur Ausgänge mit PWM sind auswählbar. Achtung: Bei einer Änderung werden die Entitäten des Ausgangs entfernt und mit anderen Entitäts-IDs (switch. oder light.) neu erstellt. Automationen und Dashboards müssen angepasst werden, der Verlauf wird nicht übernommen.",
+          "inverted_inputs": "Wähle die Eingänge mit einem Öffnerkontakt aus, z. B. von einer Tür oder einem Fenster. Sie sind aus, solange der Kontakt geschlossen ist, und an, wenn er offen ist. Das gilt auch für Eingänge, die als Taster genutzt werden. Die Entitäten bleiben erhalten, der Impulszähler ändert sich nicht.",
           "buttons": "Wähle die Eingänge aus, an denen ein Taster angeschlossen ist. Sie senden das Event unipi_evok.keypress (init, press, hold, hold_released) und benötigen den WebSocket. Achtung: Bei einer Änderung wird der Binärsensor des Eingangs entfernt und eine Event-Entität mit anderer Entitäts-ID neu erstellt, oder umgekehrt. Automationen und Dashboards müssen angepasst werden, der Verlauf wird nicht übernommen.",
           "hold_time": "Ab dieser Dauer gilt der Taster als gehalten, kürzer ist ein normaler Tastendruck.",
-          "hold_repeat": "Das Event hold wird bis zum Loslassen wiederholt, höchstens 60 Sekunden lang. Bei 0 wird es nur einmal gesendet."
+          "hold_repeat": "Das Event hold wird bis zum Loslassen wiederholt, höchstens 60 Sekunden lang. Bei 0 wird es nur einmal gesendet.",
+          "percent_inputs": "Wähle die Eingänge aus, die 0-100 % ihres Bereichs anzeigen sollen, z. B. von 0-10 V oder 0-20 mA. Die anderen behalten die Einheit ihres Modus. Die Entität bleibt erhalten, aber Automationen benötigen die neuen Werte, und Home Assistant kann die geänderte Einheit der Langzeitstatistik melden.",
+          "percent_outputs": "Wähle die Ausgänge aus, die mit 0-100 % ihres Bereichs gesetzt werden sollen, z. B. von 0-10 V oder 0-20 mA. Die anderen behalten die Einheit ihres Modus. Achtung: Die Entität bleibt erhalten, aber Automationen setzen dann Prozent statt Volt oder Milliampere und müssen angepasst werden."
         }
       }
     },

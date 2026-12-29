@@ -116,11 +116,32 @@ class EvokNumber(EvokNumberBase):
 
     _param = "value"
     _attr_entity_registry_enabled_default = False
-    _attr_native_step = 0.01
     _attr_mode = NumberMode.BOX
 
     @property
+    def _percent(self) -> tuple[float, float] | None:
+        return self.coordinator.percent_range(self._key)
+
+    def _from_evok(self, value: float) -> float:
+        if self._percent is None:
+            return value
+        low, high = self._percent
+        return round((value - low) / (high - low) * 100, 2)
+
+    def _to_evok(self, value: float) -> float:
+        if self._percent is None:
+            return value
+        low, high = self._percent
+        return round(low + value / 100 * (high - low), 3)
+
+    @property
+    def native_step(self) -> float:
+        return 0.1 if self._percent else 0.01
+
+    @property
     def _unit(self) -> tuple[NumberDeviceClass | None, str | None]:
+        if self._percent:
+            return None, PERCENTAGE
         return UNIT_MAP.get((self.record or {}).get("unit", "V"), (None, None))
 
     @property
@@ -133,10 +154,12 @@ class EvokNumber(EvokNumberBase):
 
     @property
     def native_min_value(self) -> float:
-        return ((self.record or {}).get("range") or (0, 10))[0]
+        return 0 if self._percent else ((self.record or {}).get("range") or (0, 10))[0]
 
     @property
     def native_max_value(self) -> float:
+        if self._percent:
+            return 100
         return ((self.record or {}).get("range") or (0, 10))[1]
 
 

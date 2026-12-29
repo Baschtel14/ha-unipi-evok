@@ -100,7 +100,8 @@ class EvokButtonEvent(EvokEntity, EventEntity):
             self._level = None
             self._abort()
             return
-        level, previous = to_bool(rec["value"]), self._level
+        level = to_bool(rec["value"]) != self.coordinator.is_inverted(rec)
+        previous = self._level
         self._level = level
         if previous is None or level == previous:
             return

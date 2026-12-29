@@ -11,9 +11,12 @@ CONF_DEVICE_STRUCTURE = "device_structure"
 # Up to version 1.6 for all digital outputs, replaced by CONF_DIMMABLE_OUTPUTS
 CONF_OUTPUT_TYPE = "output_type"
 CONF_DIMMABLE_OUTPUTS = "dimmable_outputs"
+CONF_INVERTED_INPUTS = "inverted_inputs"
 CONF_BUTTONS = "buttons"
 CONF_HOLD_TIME = "hold_time"
 CONF_HOLD_REPEAT = "hold_repeat"
+CONF_PERCENT_INPUTS = "percent_inputs"
+CONF_PERCENT_OUTPUTS = "percent_outputs"
 
 STRUCTURE_SECTIONS = "sections"
 STRUCTURE_PORTS = "ports"

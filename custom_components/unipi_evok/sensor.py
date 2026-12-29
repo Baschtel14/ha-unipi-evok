@@ -8,6 +8,7 @@ from homeassistant.components.sensor import (
     SensorStateClass,
 )
 from homeassistant.const import (
+    PERCENTAGE,
     EntityCategory,
     UnitOfElectricCurrent,
     UnitOfElectricPotential,
@@ -66,6 +67,8 @@ class EvokSensor(EvokEntity, SensorEntity):
     def device_class(self) -> SensorDeviceClass | None:
         if self._key[0] == DEV_TEMPERATURE:
             return SensorDeviceClass.TEMPERATURE
+        if self.coordinator.percent_range(self._key):
+            return None
         unit = (self.record or {}).get("unit")
         return UNIT_MAP.get(unit, (None, None))[0]
 
@@ -73,6 +76,8 @@ class EvokSensor(EvokEntity, SensorEntity):
     def native_unit_of_measurement(self) -> str | None:
         if self._key[0] == DEV_TEMPERATURE:
             return UnitOfTemperature.CELSIUS
+        if self.coordinator.percent_range(self._key):
+            return PERCENTAGE
         unit = (self.record or {}).get("unit")
         return UNIT_MAP.get(unit, (None, None))[1]
 
@@ -83,6 +88,9 @@ class EvokSensor(EvokEntity, SensorEntity):
         if value is None:
             value = rec.get("temp")
         try:
+            if value is not None and (limits := self.coordinator.percent_range(self._key)):
+                low, high = limits
+                return round((float(value) - low) / (high - low) * 100, 2)
             return None if value is None else round(float(value), 3)
         except (TypeError, ValueError):
             return None

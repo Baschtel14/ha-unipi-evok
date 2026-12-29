@@ -46,7 +46,10 @@ from .const import (
     CONF_DIMMABLE_OUTPUTS,
     CONF_HOLD_REPEAT,
     CONF_HOLD_TIME,
+    CONF_INVERTED_INPUTS,
     CONF_OUTPUT_TYPE,
+    CONF_PERCENT_INPUTS,
+    CONF_PERCENT_OUTPUTS,
     CONF_SCAN_INTERVAL,
     CONF_TOKEN,
     CONF_USE_WEBSOCKET,
@@ -55,6 +58,8 @@ from .const import (
     DEFAULT_PORT,
     DEFAULT_SCAN_INTERVAL,
     DEFAULT_USE_WEBSOCKET,
+    DEV_ANALOG_INPUT,
+    DEV_ANALOG_OUTPUT,
     DEV_DIGITAL_INPUT,
     DEV_DIGITAL_OUTPUT,
     DOMAIN,
@@ -315,6 +320,9 @@ class EvokOptionsFlow(OptionsFlow):
                 vol.Optional(
                     CONF_DIMMABLE_OUTPUTS, default=list
                 ): self._select_circuits(DEV_DIGITAL_OUTPUT, CONF_DIMMABLE_OUTPUTS),
+                vol.Optional(
+                    CONF_INVERTED_INPUTS, default=list
+                ): self._select_circuits(DEV_DIGITAL_INPUT, CONF_INVERTED_INPUTS),
                 vol.Optional(CONF_BUTTONS, default=list): self._select_circuits(
                     DEV_DIGITAL_INPUT, CONF_BUTTONS
                 ),
@@ -324,6 +332,12 @@ class EvokOptionsFlow(OptionsFlow):
                 vol.Required(
                     CONF_HOLD_REPEAT, default=DEFAULT_HOLD_REPEAT
                 ): _milliseconds(0, 5000),
+                vol.Optional(CONF_PERCENT_INPUTS, default=list): self._select_circuits(
+                    DEV_ANALOG_INPUT, CONF_PERCENT_INPUTS
+                ),
+                vol.Optional(CONF_PERCENT_OUTPUTS, default=list): self._select_circuits(
+                    DEV_ANALOG_OUTPUT, CONF_PERCENT_OUTPUTS
+                ),
             }
         )
         return self.async_show_form(

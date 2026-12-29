@@ -15,6 +15,8 @@ Custom integration that connects Unipi controllers to Home Assistant through the
 - **Live updates:** push over WebSocket, with regular polling as a fallback.
 - **Automatic discovery:** controllers are found through the DHCP data of Home Assistant.
 - **Handles IP address changes:** the controller is identified by model and serial number and found again by mDNS or DHCP.
+- **Inverted inputs:** for normally closed contacts, e.g. of doors and windows.
+- **Analog values in percent:** 0-100 % instead of volts or milliamperes, selectable for every channel.
 - **Buttons:** digital inputs can be used as push buttons with short press and hold, also in [Switch Manager](#buttons).
 - **Dimmable lights:** digital outputs with PWM can be used as lights with brightness instead of switches.
 - **Selectable device structure:** one device per built-in section or one device per port.
@@ -84,13 +86,18 @@ The connection can be changed later with **Reconfigure**.
 | Polling interval | 30 s | Time between full polls |
 | Device structure | Sections | One device per section or one device per port, see [Devices](#devices) |
 | Digital outputs used as dimmable lights | None | Outputs with PWM that are one light instead of a switch with a separate PWM duty cycle |
+| Inverted digital inputs | None | Inputs that are on while the contact is open, e.g. for doors and windows |
 | Digital inputs used as buttons | None | Inputs with a push button, see [Buttons](#buttons) |
 | Hold after | 500 ms | A longer press is a hold, a shorter one a normal press |
 | Repeat hold every | 250 ms | Interval of the repeated `hold` event, 0 sends it only once |
+| Analog inputs in percent | None | Inputs with 0-100 % of the range instead of the unit of the mode |
+| Analog outputs in percent | None | Outputs with 0-100 % of the range instead of the unit of the mode |
 
 - **Changing the device structure** moves the entities to new devices. Entity IDs and history are kept. The areas of the old devices and automations that use these devices have to be set again.
 - **Changing the dimmable lights** removes the entities of the output and creates new ones with other entity IDs (`switch.` or `light.`). Automations and dashboards have to be adjusted, and the history does not carry over.
 - **Changing the buttons** removes the binary sensor of the input and creates an event entity, or the other way round (`binary_sensor.` or `event.`). Automations and dashboards have to be adjusted, and the history does not carry over.
+- **Changing the analog outputs to percent** keeps the entity, but automations then set percent instead of volts or milliamperes and have to be adjusted.
+- **Changing the analog inputs to percent** also keeps the entity. Home Assistant can report the changed unit of the long-term statistics.
 
 ## Entities
 
@@ -115,9 +122,9 @@ Enable these in the entity settings of the device if you need them.
 
 | Evok device | Entity | Description |
 |---|---|---|
-| `ai` | Sensor | Analog input, unit depends on the mode |
+| `ai` | Sensor | Analog input, unit depends on the mode, or percent if selected in the options |
 | `ai`, `ao` | Select | Mode of the analog channel, e.g. voltage or current |
-| `ao` | Number | Analog output, unit and range depend on the mode |
+| `ao` | Number | Analog output, unit and range depend on the mode, or 0-100 % if selected in the options |
 | `di` | Sensor | Pulse counter |
 | `di` | Button | Reset the pulse counter |
 | `di` | Number | Debounce time in ms |
@@ -127,6 +134,8 @@ Enable these in the entity settings of the device if you need them.
 ### Good to know
 
 - **Debounce time:** a digital input only changes after its signal has been stable for this time. 0 turns the debounce off.
+- **Door and window contacts:** Home Assistant shows a door or window as open while its binary sensor is on. If the contact is closed while the door is closed, invert the input. Then select **Door** or **Window** under **Show as** in the settings of the entity. The pulse counter is not inverted.
+- **Percent of analog channels:** 0 % and 100 % are the limits of the current mode, e.g. 0 and 10 V or 0 and 20 mA. A 4-20 mA signal therefore starts at 20 %. Resistances stay in ohms.
 - **Dimmable lights:** they turn on at 100 % unless a brightness is given, the last brightness is not stored. If a lamp flickers, raise the PWM frequency of the output. Outputs without PWM and relays stay switches.
 - **After a power loss** the controller loads the settings stored in its non-volatile memory. The integration does not store changes of the debounce time or PWM there.
 - **Analog mode:** check the wiring before you change the mode. Evok sets an analog output to 0 when its mode changes.

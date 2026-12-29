@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0
+
+### Added
+- Digital inputs can be inverted one by one in the options, e.g. for door and window contacts.
+- Analog inputs and outputs can use 0-100 % instead of volts or milliamperes, selected one by one in the options. Entity IDs are kept.
+
 ## 1.7.1
 
 ### Changed

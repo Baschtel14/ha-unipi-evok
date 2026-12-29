@@ -37,8 +37,12 @@ from .const import (
     CONF_BUTTONS,
     CONF_DEVICE_STRUCTURE,
     CONF_DIMMABLE_OUTPUTS,
+    CONF_INVERTED_INPUTS,
+    CONF_PERCENT_INPUTS,
+    CONF_PERCENT_OUTPUTS,
     CONF_SCAN_INTERVAL,
     DEFAULT_SCAN_INTERVAL,
+    DEV_ANALOG_INPUT,
     DEV_MODBUS_SLAVE,
     DOMAIN,
     STRUCTURE_PORTS,
@@ -104,6 +108,28 @@ class EvokCoordinator(DataUpdateCoordinator[dict[Key, dict[str, Any]]]):
         """Return if a digital input is used as a button."""
         buttons = self.config_entry.options.get(CONF_BUTTONS, ())
         return str(rec["circuit"]) in buttons
+
+    def is_inverted(self, rec: dict[str, Any]) -> bool:
+        """Return if a digital input is inverted, e.g. for a normally closed contact."""
+        inputs = self.config_entry.options.get(CONF_INVERTED_INPUTS, ())
+        return str(rec["circuit"]) in inputs
+
+    def percent_range(self, key: Key) -> tuple[float, float] | None:
+        """Return the range of an analog channel in percent, None if it has a unit.
+
+        A resistance is a measured value, a percentage of its range has no meaning.
+        """
+        dev, circuit = key
+        option = CONF_PERCENT_INPUTS if dev == DEV_ANALOG_INPUT else CONF_PERCENT_OUTPUTS
+        rec = (self.data or {}).get(key, {})
+        if (
+            circuit not in self.config_entry.options.get(option, ())
+            or rec.get("unit") not in ("V", "mA")
+            or not rec.get("range")
+        ):
+            return None
+        low, high = rec["range"]
+        return (low, high) if high > low else None
 
     def is_section(self, unit: str) -> bool:
         """Return if a unit is a built-in section of the controller.

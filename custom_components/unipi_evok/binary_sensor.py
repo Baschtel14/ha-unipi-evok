@@ -49,7 +49,9 @@ class EvokBinarySensor(EvokEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         rec = self.record
-        return None if rec is None else to_bool(rec.get("value"))
+        if rec is None or rec.get("value") is None:
+            return None
+        return to_bool(rec["value"]) != self.coordinator.is_inverted(rec)
 
 
 class EvokUnitStatus(EvokEntity, BinarySensorEntity):
