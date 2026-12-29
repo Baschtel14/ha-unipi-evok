@@ -127,7 +127,7 @@ Enable these in the entity settings of the device if you need them.
 ### Good to know
 
 - **Debounce time:** a digital input only changes after its signal has been stable for this time. 0 turns the debounce off.
-- **Dimmable lights:** if a lamp flickers, raise the PWM frequency of the output. Outputs without PWM and relays stay switches.
+- **Dimmable lights:** they turn on at 100 % unless a brightness is given, the last brightness is not stored. If a lamp flickers, raise the PWM frequency of the output. Outputs without PWM and relays stay switches.
 - **After a power loss** the controller loads the settings stored in its non-volatile memory. The integration does not store changes of the debounce time or PWM there.
 - **Analog mode:** check the wiring before you change the mode. Evok sets an analog output to 0 when its mode changes.
 - **Resistance mode of `ao`:** the value is a measurement and cannot be set.

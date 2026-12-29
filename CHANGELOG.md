@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.7.1
+
+### Changed
+- Dimmable lights turn on at 100 % after they were off, the last brightness is no longer stored. A light that is already on keeps its brightness.
+
 ## 1.7.0
 
 ### Changed

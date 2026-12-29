@@ -5,17 +5,11 @@ from __future__ import annotations
 from typing import Any
 
 from homeassistant.components.light import ATTR_BRIGHTNESS, ColorMode, LightEntity
-from homeassistant.core import HomeAssistant, callback
+from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
-from homeassistant.helpers.restore_state import (
-    ExtraStoredData,
-    RestoredExtraData,
-    RestoreEntity,
-)
 
-from .api import Key
 from .const import DEV_DIGITAL_OUTPUT, DEV_LED
-from .coordinator import EvokConfigEntry, EvokCoordinator
+from .coordinator import EvokConfigEntry
 from .entity import EvokEntity, async_add_dynamic_entities, to_bool
 
 PARALLEL_UPDATES = 1
@@ -54,25 +48,11 @@ class EvokLed(EvokEntity, LightEntity):
         await self._async_write(value=0)
 
 
-class EvokDimmableOutput(EvokEntity, LightEntity, RestoreEntity):
+class EvokDimmableOutput(EvokEntity, LightEntity):
     """Digital output, the brightness is the duty cycle of its PWM."""
 
     _attr_color_mode = ColorMode.BRIGHTNESS
     _attr_supported_color_modes = {ColorMode.BRIGHTNESS}
-
-    def __init__(self, coordinator: EvokCoordinator, key: Key) -> None:
-        super().__init__(coordinator, key)
-        # Brightness for the next turn on, Evok forgets it when the output is off
-        self._last_brightness = self.brightness or 255
-
-    async def async_added_to_hass(self) -> None:
-        await super().async_added_to_hass()
-        if not self.is_on and (data := await self.async_get_last_extra_data()):
-            self._last_brightness = data.as_dict().get(ATTR_BRIGHTNESS) or 255
-
-    @property
-    def extra_restore_state_data(self) -> ExtraStoredData:
-        return RestoredExtraData({ATTR_BRIGHTNESS: self._last_brightness})
 
     @property
     def is_on(self) -> bool | None:
@@ -85,13 +65,9 @@ class EvokDimmableOutput(EvokEntity, LightEntity, RestoreEntity):
             return max(1, round(duty * 255 / 100))
         return 255 if to_bool(rec.get("value")) else None
 
-    @callback
-    def _handle_coordinator_update(self) -> None:
-        self._last_brightness = self.brightness or self._last_brightness
-        super()._handle_coordinator_update()
-
     async def async_turn_on(self, **kwargs: Any) -> None:
-        brightness = kwargs.get(ATTR_BRIGHTNESS, self._last_brightness)
+        # Full brightness after off, a light that is already on keeps its brightness
+        brightness = kwargs.get(ATTR_BRIGHTNESS, self.brightness or 255)
         if brightness == 255:
             await self._async_write(value=1)
         else:
