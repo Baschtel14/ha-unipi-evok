@@ -15,6 +15,7 @@ from homeassistant.config_entries import (
 )
 from homeassistant.const import CONF_HOST, CONF_PORT, CONF_SSL, CONF_VERIFY_SSL
 from homeassistant.core import callback
+from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
     NumberSelector,
@@ -66,7 +67,6 @@ from .const import (
     STRUCTURE_PORTS,
     STRUCTURE_SECTIONS,
 )
-from .entity import LABELS, circuit_name
 
 TOKEN_SELECTOR = TextSelector(TextSelectorConfig(type=TextSelectorType.PASSWORD))
 
@@ -285,6 +285,13 @@ def _milliseconds(minimum: int, maximum: int) -> NumberSelector:
     )
 
 
+def _short_name(dev: str, circuit: str, names: Mapping[str, str | None]) -> str:
+    """Return a name like DI1.01, followed by the name given by the user."""
+    short = f"{dev.upper()}{circuit.replace('_', '.')}"
+    name = names.get(circuit)
+    return f"{short} | {name}" if name else short
+
+
 class EvokOptionsFlow(OptionsFlow):
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -352,22 +359,45 @@ class EvokOptionsFlow(OptionsFlow):
     def _select_circuits(self, dev: str, option: str) -> SelectSelector:
         """Select inputs or outputs, without a connection only the selected ones."""
         entry = self.config_entry
-        names = {
-            circuit: f"{LABELS[dev]} {circuit.replace('_', '.')}"
-            for circuit in entry.options.get(option, ())
-        }
+        circuits = set(entry.options.get(option, ()))
+        aliases: dict[str, str | None] = {}
         if entry.state is ConfigEntryState.LOADED:
-            coordinator = entry.runtime_data
-            for key, rec in coordinator.data.items():
-                if key[0] == dev and (dev != DEV_DIGITAL_OUTPUT or has_pwm(rec)):
-                    names[key[1]] = circuit_name(coordinator, key)
+            for (rec_dev, circuit), rec in entry.runtime_data.data.items():
+                if rec_dev == dev and (dev != DEV_DIGITAL_OUTPUT or has_pwm(rec)):
+                    circuits.add(circuit)
+                    aliases[circuit] = rec.get("alias")
+        names = aliases | self._user_names(dev)
         return SelectSelector(
             SelectSelectorConfig(
                 options=[
-                    SelectOptionDict(value=circuit, label=names[circuit])
-                    for circuit in sorted(names)
+                    SelectOptionDict(
+                        value=circuit, label=_short_name(dev, circuit, names)
+                    )
+                    for circuit in sorted(circuits)
                 ],
                 multiple=True,
                 mode=SelectSelectorMode.DROPDOWN,
             )
         )
+
+    @callback
+    def _user_names(self, dev: str) -> dict[str, str]:
+        """Return the names the user gave the entities or devices, by circuit."""
+        entry_id = self.config_entry.entry_id
+        prefix = f"{entry_id}_{dev}_"
+        devices = dr.async_get(self.hass)
+        names: dict[str, str] = {}
+        for entity in er.async_entries_for_config_entry(
+            er.async_get(self.hass), entry_id
+        ):
+            if not entity.unique_id.startswith(prefix):
+                continue
+            name = entity.name
+            if not name and entity.device_id:
+                device = devices.async_get(entity.device_id)
+                # Only a device of the port itself, not of its section
+                if device and (DOMAIN, entity.unique_id) in device.identifiers:
+                    name = device.name_by_user
+            if name:
+                names[entity.unique_id.removeprefix(prefix)] = name
+        return names

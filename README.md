@@ -93,6 +93,8 @@ The connection can be changed later with **Reconfigure**.
 | Analog inputs in percent | None | Inputs with 0-100 % of the range instead of the unit of the mode |
 | Analog outputs in percent | None | Outputs with 0-100 % of the range instead of the unit of the mode |
 
+The selection lists show short names, e.g. `DI1.01`. If you renamed the entity, or the device of the port, its name follows: `DI1.01 | Front door`. An alias set in Evok is shown if there is no other name.
+
 - **Changing the device structure** moves the entities to new devices. Entity IDs and history are kept. The areas of the old devices and automations that use these devices have to be set again.
 - **Changing the dimmable lights** removes the entities of the output and creates new ones with other entity IDs (`switch.` or `light.`). Automations and dashboards have to be adjusted, and the history does not carry over.
 - **Changing the buttons** removes the binary sensor of the input and creates an event entity, or the other way round (`binary_sensor.` or `event.`). Automations and dashboards have to be adjusted, and the history does not carry over.

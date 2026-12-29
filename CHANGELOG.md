@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1
+
+### Changed
+- The selection lists in the options show short names like `DI1.01`, followed by the name of a renamed entity or device, e.g. `DI1.01 | Front door`.
+
 ## 1.8.0
 
 ### Added
