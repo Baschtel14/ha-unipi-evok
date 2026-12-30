@@ -6,7 +6,7 @@ Custom integration that connects Unipi controllers to Home Assistant through the
 > This is an unofficial community project. It is not affiliated with, endorsed by or supported by Unipi Technology s.r.o. See [Trademarks and disclaimer](#trademarks-and-disclaimer).
 
 > [!NOTE]
-> This project is mainly developed by AI. Use it at your own risk.
+> This project is mainly developed by AI.
 
 ## Features
 
@@ -221,4 +221,4 @@ The software is provided without warranty. Do not use it for safety-critical fun
 
 ## License
 
-[MIT](LICENSE) © 2026 Baschtel14
+[MIT](LICENSE)
