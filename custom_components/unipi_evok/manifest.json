@@ -1,6 +1,7 @@
 {
   "domain": "unipi_evok",
   "name": "Unipi Neuron (Evok)",
+  "categories": ["hubs_protocols.building_automation"],
   "codeowners": ["@Baschtel14"],
   "config_flow": true,
   "dependencies": ["dhcp", "zeroconf"],
