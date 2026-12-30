@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Added
+- GitHub workflows: validation with hassfest and HACS, and automatic releases with the text of this changelog.
+
 ## 1.8.1
 
 ### Changed

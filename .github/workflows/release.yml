@@ -1,0 +1,55 @@
+name: Release
+
+# Push a tag like v1.8.1 to publish the release with its changelog section
+on:
+  push:
+    tags:
+      - "v[0-9]+.[0-9]+.[0-9]+"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    uses: ./.github/workflows/validate.yml
+
+  release:
+    needs: validate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Compare the tag with the manifest
+        run: |
+          version=$(jq -r .version custom_components/unipi_evok/manifest.json)
+          if [ "$TAG" != "v$version" ]; then
+            echo "::error::Tag $TAG does not match version $version in manifest.json"
+            exit 1
+          fi
+
+      - name: Read the changelog
+        run: |
+          tr -d '\r' < CHANGELOG.md |
+            awk -v heading="## ${TAG#v}" '/^## / { found = ($0 == heading); next } found' > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no section ## ${TAG#v}"
+            exit 1
+          fi
+          if previous=$(git describe --tags --abbrev=0 --match 'v*' "$TAG^"); then
+            echo "**Full Changelog**: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$previous...$TAG" >> "$RUNNER_TEMP/notes.md"
+          fi
+
+      - name: Publish the release
+        run: |
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            echo "::notice::Release $TAG already exists, it is not changed"
+          else
+            gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+          fi
